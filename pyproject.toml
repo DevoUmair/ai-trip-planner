@@ -1,7 +1,41 @@
 [project]
 name = "ai-trip-planner"
 version = "0.1.0"
-description = "Add your description here"
+description = "AI Travel Planner with LangGraph + LangSmith Studio"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "pydantic",
+  "python-dotenv",
+  "httpx",
+  "requests",
+  "pyyaml",
+  "aiofiles",
+  "langchain",
+  "langchain-core",
+  "langchain-community",
+  "langchain-experimental",
+  "langsmith",
+  "langgraph",
+  "langgraph-prebuilt",
+  "langgraph-checkpoint",
+  "langgraph-sdk",
+  "langgraph-cli[inmem]",
+  "langchain-groq",
+  "langchain-openai",
+  "openai",
+  "groq",
+  "langchain-tavily",
+  "langchain-google-community[places]",
+  "tavily-python",
+  "googlemaps",
+]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["agent*", "tools*", "utils*", "prompt_library*"]

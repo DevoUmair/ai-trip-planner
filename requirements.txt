@@ -1,20 +1,42 @@
+# Build / packaging
+setuptools
+wheel
+
+# Core web / API
+fastapi
+uvicorn[standard]
+pydantic
+python-dotenv
+httpx
+requests
+pyyaml
+aiofiles
+
+# LangChain core stack
 langchain
+langchain-core
 langchain-community
 langchain-experimental
 langsmith
-fastapi
-python-dotenv
-uvicorn
-pydantic
-httpx
-requests
-langchain_google_community
-langchain_tavily
-langchain_groq
-langchain_openai
+
+# LangGraph + LangSmith Studio (local Agent Server)
 langgraph
+langgraph-prebuilt
+langgraph-checkpoint
+langgraph-sdk
 langgraph-cli[inmem]
+
+# LLM providers
+langchain-groq
+langchain-openai
+openai
+groq
+
+# Tools / integrations used by this project
+langchain-tavily
 langchain-google-community[places]
+tavily-python
+googlemaps
 
-
+# Editable local package install
 -e .
