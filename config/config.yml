@@ -4,4 +4,4 @@ llm:
     model_name: o4-mini
   groq:
     provider: groq
-    model_name: qwen/qwen3.6-27b
+    model_name: llama-3.3-70b-versatile

@@ -47,7 +47,8 @@ class GraphBuilder():
         graph_builder.add_conditional_edges("agent",tools_condition)
         graph_builder.add_edge("tools","agent")
         graph_builder.add_edge("agent",END)
-        self.graph = graph_builder.compile()
+        # Named graph shows up clearly in LangSmith traces / Studio
+        self.graph = graph_builder.compile(name="wanderplan_travel_agent")
         return self.graph
         
     def __call__(self):
