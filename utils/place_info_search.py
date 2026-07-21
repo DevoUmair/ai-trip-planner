@@ -17,7 +17,7 @@ class GooglePlaceSearchTool:
     def google_search_restaurants(self, place: str) -> dict:
         """
         Searches for available restaurants in the specified place using GooglePlaces API.
-        """
+        """ 
         return self.places_tool.run(f"what are the top 10 restaurants  and eateries in and around {place}?")
     
     def google_search_activity(self, place: str) -> dict:
