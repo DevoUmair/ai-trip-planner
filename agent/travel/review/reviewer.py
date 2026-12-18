@@ -47,7 +47,8 @@ def deterministic_review(state: dict) -> list[ReviewIssue]:
         issues.append(ReviewIssue(worker="itinerary", problem="Itinerary contains instruction-like text; rewrite it as plain travel content."))
 
     b = d.get("budget") or {}
-    if b.get("cap_usd") and b["total_usd"] > b["cap_usd"] * 1.10:
+    accepted = (state.get("budget_fit") or {}).get("status") == "over_accepted"      # user chose to exceed it
+    if b.get("cap_usd") and b["total_usd"] > b["cap_usd"] * 1.10 and not accepted:
         issues.append(ReviewIssue(worker="hotel", problem=f"Estimated total ${b['total_usd']} exceeds budget cap ${b['cap_usd']} by >10%; choose cheaper options."))
     return issues
 

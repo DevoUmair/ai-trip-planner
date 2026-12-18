@@ -23,9 +23,12 @@ flowchart TD
     M --> W1[flight worker]
     M --> W2[hotel worker]
     M --> W3[places worker]
-    W1 --> S[synthesize<br/>budget + structured itinerary]
-    W2 --> S
-    W3 --> S
+    W1 --> BG[budget_gate<br/>fit trip to the stated budget]
+    W2 --> BG
+    W3 --> BG
+    BG -->|levers fit it, or no budget| S[synthesize<br/>budget + structured itinerary]
+    BG -->|cannot fit| BC{{budget_choice<br/>shorter trip / essentials / full plan}}:::hitl
+    BC --> S
     S --> RV[reviewer<br/>deterministic + LLM]
     RV -->|issues, max 2 rounds| M
     RV -->|ok| J[judge<br/>separate model]
@@ -78,7 +81,7 @@ sequenceDiagram
 ## Layout
 ```
 main.py                     single entry point:  uvicorn main:app --reload
-agent/travel/               the multi-agent pipeline
+agent/travel/               the multi-agent pipeline (budget optimizer: workers/optimizer.py)
   state.py                  State, reducers, Deps (everything injectable)
   builder.py                wires the stages into the LangGraph
   service.py                start/resume runtime, per-user thread ownership
@@ -98,7 +101,7 @@ tools/                      flight_search_tool  web_search_tool  current_weather
 utils/                      llm_client.py  weather_info.py
 prompt_library/             travel_prompts.py (versioned)
 config/                     settings.py
-tests/travel/               84 tests, no network or API keys needed
+tests/travel/               98 tests, no network or API keys needed
 ```
 Dependency direction: `api -> agent -> (memory, tools, security, schemas, prompt_library, utils, config)`. Nothing lower imports upward.
 
@@ -110,6 +113,20 @@ resolve -> manager -> flight | hotel | places workers (parallel) -> synthesize (
 -> judge --low score--> synthesize (1 rewrite) -> media (licensed photos) -> output_guard -> approval (HITL)
 -> approve: memory_writer | edit: manager | reject: end
 ```
+
+## Budget-first planning (evaluator-optimizer for money)
+Only active when the user states a budget in their message ("under $2,000"); it is never asked for. The `budget_gate`
+node (`agent/travel/nodes/planning.py`, maths in `agent/travel/workers/optimizer.py`) runs after the workers and before the
+itinerary is written, so no LLM time is spent on a plan that won't fit.
+- **Evaluator:** `compute_budget` (deterministic, no LLM arithmetic). **Optimizer:** cost levers applied one at a time:
+  daily-spend tier, then hotel stars, then flight cabin. A lever that saves nothing is skipped (5 to 4 stars with the same hotel
+  jumps to 3). Preferences the user stated in this message are locked and lowered last. The saved profile is never changed.
+- **Fits:** the plan is delivered with a "how I fitted your budget" list and a budget meter.
+- **Cannot fit:** the run pauses (HITL `budget_choice`) with three honest options: a shorter trip that fits, the same days with
+  essentials only, or the full plan with the budget it really needs. Cutting days or exceeding the budget is never silent.
+  A chosen over-budget plan is not fought by the reviewer. Choosing is a guest-friendly step too.
+- Memory records the traveller's real taste (`resolved.budget_original`), not the budget tweaks, so learning is not polluted.
+- Fares are estimates (see Known limits), so every figure is labelled as an estimate.
 
 ## Personalisation: ask only what's missing
 Priority: this message > explicit profile > inferred profile > ask. Core fields: home airport, hotel stars, budget

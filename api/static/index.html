@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#38006b">
   <title>Believe It AI · Travel concierge by Believe It Tours</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='19' font-size='19'%3E%E2%9C%88%EF%B8%8F%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/styles.css">
@@ -53,9 +54,10 @@
       <main id="main" class="stage" tabindex="-1">
         <section class="composer card" id="composer">
           <h2>Where to next?</h2>
+          <p class="composer-tip">Add a budget, like <b>under $2,000</b>, and I'll fit the trip to it.</p>
           <form id="plan-form">
             <label class="sr" for="message">Describe your trip</label>
-            <textarea id="message" rows="2" maxlength="1500" placeholder="e.g. 7 days in Sri Lanka for two, mid-range"></textarea>
+            <textarea id="message" rows="2" maxlength="1500" placeholder="e.g. 7 days in Sri Lanka for two, under $2,500"></textarea>
             <div class="composer-foot">
               <div class="chips" id="examples" aria-label="Examples"></div>
               <button class="btn primary" id="plan-btn" type="submit">Plan my trip</button>

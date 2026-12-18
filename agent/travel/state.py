@@ -44,6 +44,7 @@ class State(TypedDict, total=False):
     approval_note: str
     decision: str
     final: str
+    budget_fit: dict                        # outcome of the budget gate (within / adjusted / shortened / over_accepted)
     plan_data: dict                         # structured twin of `final`, guarded, for the UI
 
 

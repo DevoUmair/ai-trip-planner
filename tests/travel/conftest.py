@@ -37,8 +37,10 @@ class StubLLM:
                 o["season"] = "summer"
             if "cheap" in t:
                 o["budget_level"] = "budget"
+            b = re.search(r"under \$(\d[\d,]*)", t)
             return TripRequest(in_scope="trip" in t or "flight" in t, destination=dest.group(1).title() if dest else None,
-                               days=int(d.group(1)) if d else None, overrides=Preferences(**o))
+                               days=int(d.group(1)) if d else None, overrides=Preferences(**o),
+                               budget_total_usd=float(b.group(1).replace(",", "")) if b else None)
         if schema is HotelList:
             return HotelList(hotels=[HotelOption(name="Serena Hotel", stars=5, price_per_night_usd=200,
                                                  url="https://good.example/serena"),

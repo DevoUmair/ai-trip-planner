@@ -6,10 +6,21 @@ from config.settings import get_settings
 from schemas import FlightOption, HotelOption, TripRequest
 
 
+def _fit_lines(fit: dict | None, b: dict) -> list[str]:
+    if not fit or fit.get("status") == "within" or not b.get("cap_usd"):
+        return []
+    cap = f"${fit['cap']:,.0f}"
+    if fit["status"] == "over_accepted":
+        return [f"- _You chose to go ${fit['over_by']:,.0f} over your {cap} budget._"] + [f"- _{c}_" for c in fit.get("changes", [])]
+    head = "Adjusted to fit your " + cap + " budget:" if fit["status"] == "adjusted" else f"Shortened to fit your {cap} budget:"
+    return [f"- _{head}_"] + [f"  - {c}" for c in fit.get("changes", [])]
+
+
 def compose_plan(state: State) -> tuple[str, set[str]]:
     req = TripRequest.model_validate(state["request"])
     res, d = state["resolved"], state.get("draft") or {}
-    tag = {"request": "this request", "explicit": "your profile", "inferred": "learned from your past trips"}
+    tag = {"request": "this request", "explicit": "your profile", "inferred": "learned from your past trips",
+           "budget": "adjusted to fit your budget"}
     prof = ", ".join(f"{k.replace('_', ' ')}: **{v}** ({tag[res['sources'][k]]})" for k, v in res["values"].items())
     urls: set[str] = set(d.get("source_urls", []))
     L = [f"# {req.days}-day trip to {req.destination}", f"_Personalised using: {prof or 'defaults'}_", "", "## Flights"]
@@ -42,6 +53,7 @@ def compose_plan(state: State) -> tuple[str, set[str]]:
               f"- Daily spend: ${b['daily_spend_usd']:,.0f}", f"- **Total: ${b['total_usd']:,.0f}**"]
         if b["estimated_parts"]:
             L.append(f"- _Estimated parts: {', '.join(b['estimated_parts'])}_")
+        L += _fit_lines(state.get("budget_fit"), b)
     L += ["", "## Itinerary", d.get("itinerary", "")]
     warns = list(dict.fromkeys(state.get("warnings") or []))
     if warns:
@@ -76,7 +88,7 @@ def build_plan_data(state: State) -> dict:
         "persona": [{"field": k, "value": v, "source": res["sources"][k]} for k, v in res["values"].items()],
         "flights": d.get("flights", [])[:4], "hotels": hotels,
         "places": d.get("places") or {}, "current_weather": d.get("current_weather"),
-        "budget": budget, "itinerary_days": days, "tips": d.get("tips", []),
+        "budget": budget, "budget_fit": state.get("budget_fit"), "itinerary_days": days, "tips": d.get("tips", []),
         "hero": media.get("hero"), "gallery": media.get("gallery") or [],
         "credits": _credits(media) if any_image else [],
         "warnings": list(dict.fromkeys(state.get("warnings") or [])),

@@ -44,7 +44,8 @@ def make_delivery_nodes(deps: Deps) -> dict:
     def approval(state: State):
         """HITL. approve -> memory_writer | edit -> manager (regenerate with feedback) | reject -> end."""
         b = (state.get("draft") or {}).get("budget") or {}
-        over = bool(b.get("cap_usd") and b["total_usd"] > b["cap_usd"] * 1.10)
+        over = bool(b.get("cap_usd") and b["total_usd"] > b["cap_usd"] * 1.10
+                    and (state.get("budget_fit") or {}).get("status") != "over_accepted")
         reply = interrupt({
             "type": "approval", "plan": state["final"], "data": state.get("plan_data"), "budget": b, "budget_warning": over,
             "quality": {k: v for k, v in (state.get("judge") or {}).items() if k in ("overall", "passed")},
@@ -78,7 +79,7 @@ def make_delivery_nodes(deps: Deps) -> dict:
         if not state.get("persist", True):                      # guest: approve is just "done", nothing is stored
             return {"status": "done", "answer": state["final"]}
         req = TripRequest.model_validate(state["request"])
-        v = state["resolved"]["values"]
+        v = {**state["resolved"]["values"], **(state["resolved"].get("budget_original") or {})}   # taste, not budget tweaks
         try:  # structured, validated fields only: web text can never poison long-term memory
             deps.store.record_trip(state["user_id"], {
                 "destination": req.destination, "days": req.days, "season": v.get("season"),

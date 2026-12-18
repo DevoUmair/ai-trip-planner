@@ -6,11 +6,14 @@ from schemas import Budget, FlightOption, HotelOption, TripRequest
 from tools.flight_search_tool import _AIRPORTS, EST_FARE
 
 
-def compute_budget(state: dict) -> dict:
-    """Deterministic budget agent: no LLM arithmetic."""
+def compute_budget(state: dict, values: dict | None = None, days: int | None = None) -> dict:
+    """Deterministic budget agent: no LLM arithmetic.
+
+    `values` / `days` let the budget optimizer ask "what would this cost with fewer stars / economy / fewer days?"
+    without touching the state."""
     req = TripRequest.model_validate(state["request"])
-    vals, draft = state["resolved"]["values"], state.get("draft") or {}
-    days = req.days or 1
+    vals, draft = values if values is not None else state["resolved"]["values"], state.get("draft") or {}
+    days = days or req.days or 1
     est: list[str] = []
     flights = [FlightOption.model_validate(f) for f in draft.get("flights", [])]
     # Amadeus grandTotal already covers all adults on the offer; other sources carry no fare.
@@ -39,7 +42,7 @@ def compute_budget(state: dict) -> dict:
     daily_total = daily * days * req.travelers
     if not vals.get("daily_budget_usd"):
         est.append("daily spend")
-    cap = req.budget_total_usd or (vals["daily_budget_usd"] * days * req.travelers if vals.get("daily_budget_usd") else None)
+    cap = req.budget_total_usd or (vals["daily_budget_usd"] * (req.days or days) * req.travelers if vals.get("daily_budget_usd") else None)
     b = Budget(flights_usd=round(flight_total, 2), hotels_usd=round(hotel_total, 2), daily_spend_usd=round(daily_total, 2),
                total_usd=round(flight_total + hotel_total + daily_total, 2), cap_usd=cap, estimated_parts=est,
                selected_hotel=chosen.name if chosen else None, nightly_usd=round(nightly, 2))

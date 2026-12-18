@@ -13,6 +13,8 @@ quotes stay with the Believe It Tours team; plans can be sent to them on WhatsAp
 - **Detailed day-by-day plan:** morning / afternoon / evening, meals and transport per day, hotels, flights, budget, weather.
 - **Real, openly licensed photos:** from Wikimedia Commons (no API key). Never AI-generated, never scraped from Google.
   Every photo shows its author, licence and source link.
+- **Budget-first:** say "under $2,000" and the plan is fitted to it. If it can't be, you choose between a shorter trip,
+  essentials only, or the full plan with the budget it needs. Nothing is cut silently.
 - **Preference-aware:** a returning user's stored or inferred preferences are used. A request such as "cheap trip" applies
   to that trip only. Only the missing fields are asked.
 - **Guest mode:** use it without an account. Nothing is saved, so preferences are asked each time (but never the ones you
@@ -26,7 +28,7 @@ python -m venv .venv ; .\.venv\Scripts\Activate.ps1      # or: uv venv
 pip install -r requirements.txt
 copy .env.example .env                                    # then fill in the keys
 uvicorn main:app --reload                                 # UI: http://127.0.0.1:8000   API docs: /docs
-pytest                                                    # 84 tests, no network or API keys needed
+pytest                                                    # 98 tests, no network or API keys needed
 ```
 
 ### Keys you need

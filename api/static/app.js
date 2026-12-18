@@ -16,7 +16,7 @@
     hotel_stars: [[1, '1★'], [2, '2★'], [3, '3★'], [4, '4★'], [5, '5★']],
   };
   const pretty = (f, v) => (OPTIONS[f]?.find(o => String(o[0]) === String(v))?.[1]) ?? v;
-  const EXAMPLES = ['7 days in Sri Lanka', 'Vietnam, 10 days, mid-range', 'Cambodia and Vietnam, 12 days'];
+  const EXAMPLES = ['Beach escape, 7 days in Sri Lanka', '5 days in the hill country under $1,500', 'Safari journey, 8 days', 'Cambodia and Vietnam, 12 days'];
   const STEPS = ['Understanding your request', 'Applying your travel profile', 'Searching flights, hotels & places', 'Reviewing and quality-checking the plan'];
 
   const S = { lastData: null, brand: { name: 'Believe It AI', company: 'Believe It Tours', tagline: '', whatsapp: '' }, token: sessionStorage.getItem('sp_token'), guest: sessionStorage.getItem('sp_guest') === '1', thread: null, timer: null };
@@ -124,7 +124,10 @@
   }
   function handle(r) {
     S.thread = r.thread_id;
-    if (r.status === 'interrupted') return r.interrupt.type === 'missing_info' ? renderMissing(r.interrupt) : renderApproval(r.interrupt);
+    if (r.status === 'interrupted') {
+      const t = r.interrupt.type;
+      return t === 'missing_info' ? renderMissing(r.interrupt) : t === 'budget_choice' ? renderBudgetChoice(r.interrupt) : renderApproval(r.interrupt);
+    }
     if (r.status === 'done') { if (!S.guest) loadProfile(); return renderDone(r.answer); }
     const tone = { blocked: 'bad', error: 'bad', aborted: 'warn', out_of_scope: 'warn', rejected: 'ok' }[r.status] || 'warn';
     showMessage(r.answer || 'Something unexpected happened.', tone);
@@ -236,8 +239,8 @@
     return `<figure class="media ${cls}"><img src="${esc(im.url)}" alt="${esc(im.alt || '')}" loading="lazy" decoding="async" referrerpolicy="no-referrer">${credit(im)}</figure>`;
   }
   function persona(items) {
-    const tip = { request: 'From this request', explicit: 'From your profile', inferred: 'Learned from your past trips' };
-    const cls = { request: 'request', explicit: 'you', inferred: 'learned' };
+    const tip = { request: 'From this request', explicit: 'From your profile', inferred: 'Learned from your past trips', budget: 'Adjusted to fit your budget' };
+    const cls = { request: 'request', explicit: 'you', inferred: 'learned', budget: 'budget' };
     return items.map(p => `<span class="tag ${cls[p.source] || ''}" title="${tip[p.source] || ''}">${esc((FIELDS[p.field]?.label || p.field))}: ${esc(pretty(p.field, p.value))}</span>`).join('');
   }
   function dayCard(d) {
@@ -248,8 +251,14 @@
   }
   function renderRich(d, extra = {}) {
     const q = extra.quality, b = d.budget || {};
+    const fit = d.budget_fit, cap = b.cap_usd, diff = cap ? cap - (b.total_usd || 0) : 0;
+    const fitBadge = fit && fit.status === 'over_accepted' ? `<span class="badge warn">${money(fit.over_by)} over budget (your choice)</span>`
+      : fit && cap && b.total_usd ? `<span class="badge ok">Within your ${money(cap)} budget ✓</span>` : '';
+    const meter = cap && b.total_usd ? `<div class="meter ${diff < 0 ? 'over' : ''}"><div class="meter-track" role="img" aria-label="Estimated total compared with your budget"><div class="meter-fill" data-w="${Math.min(100, b.total_usd / cap * 100).toFixed(1)}"></div></div>
+      <div class="meter-label"><span>Your budget ${money(cap)}</span><b>${diff >= 0 ? money(diff) + ' to spare' : money(-diff) + ' over'}</b></div></div>` : '';
+    const changes = fit && fit.status !== 'within' && (fit.changes || []).length ? `<div class="fit-box"><b>${fit.status === 'over_accepted' ? 'What you chose' : 'How I fitted your budget'}</b><ul>${fit.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : '';
     const badges = [q ? `<span class="badge ${q.passed ? 'ok' : 'warn'}">Quality ${Number(q.overall).toFixed(1)}/10 ${q.passed ? '✓' : '· review carefully'}</span>` : '',
-      extra.budget_warning ? '<span class="badge bad">Over budget</span>' : ''].join('');
+      extra.budget_warning ? '<span class="badge bad">Over budget</span>' : '', fitBadge].join('');
     const meta = [d.route, d.depart_date ? 'Departing ' + d.depart_date : '', d.travelers > 1 ? d.travelers + ' travellers' : '1 traveller'].filter(Boolean).map(esc).join(' · ');
     const flights = (d.flights || []).map(f => `<div class="mini"><div><b>${esc(f.airline)} ${esc(f.flight_number || '')}</b><small>${esc(f.origin)} → ${esc(f.destination)} · ${esc(String(f.cabin).replace('_', ' '))}${f.depart ? ' · ' + esc(String(f.depart).slice(0, 16).replace('T', ' ')) : ''}</small></div>
       <div class="price">${f.price_usd != null ? money(f.price_usd) : 'price n/a'}${f.source === 'estimate' ? '<small>estimate</small>' : ''}</div></div>`).join('');
@@ -263,7 +272,7 @@
     const parts = [['Flights', b.flights_usd, 'c1'], ['Hotels', b.hotels_usd, 'c2'], ['Daily spend', b.daily_spend_usd, 'c3']];
     const budget = b.total_usd ? `<section class="plan-sec"><h3><span aria-hidden="true">💰</span>Budget</h3><div class="budget-bar" role="img" aria-label="Budget split">${parts.map(([n, v, c]) => `<span class="${c}" data-w="${(v / b.total_usd * 100).toFixed(1)}"></span>`).join('')}</div>
       <div class="legend">${parts.map(([n, v, c]) => `<span><i class="${c}"></i>${n} ${money(v)}</span>`).join('')}</div>
-      <p class="total">Estimated total <b>${money(b.total_usd)}</b>${b.estimated_parts?.length ? `<small> · estimated: ${esc(b.estimated_parts.join(', '))}</small>` : ''}</p></section>` : '';
+      <p class="total">Estimated total <b>${money(b.total_usd)}</b>${b.estimated_parts?.length ? `<small> · estimated: ${esc(b.estimated_parts.join(', '))}</small>` : ''}</p>${meter}${changes}</section>` : '';
     const hero = d.hero && safeUrl(d.hero.url) !== '#';
     return `<article class="card plan rich" id="plan">
       <header class="hero ${hero ? '' : 'no-img'}">${hero ? `<img src="${esc(d.hero.url)}" alt="${esc(d.hero.alt || d.destination)}" decoding="async" referrerpolicy="no-referrer">` : ''}<div class="hero-shade"></div>
@@ -281,6 +290,20 @@
       <p class="muted fine"><small>${esc(d.disclaimer)}${(d.credits || []).length ? ` Photos are illustrative and openly licensed (via ${d.credits.map(c => `<a href="${esc(safeUrl(c.provider_url))}" target="_blank" rel="noopener noreferrer">${esc(c.provider)}</a>`).join(', ')}); credit and licence are shown on each photo.` : ''}</small></p></article>`;
   }
   function applyWidths() { $$('[data-w]').forEach(el => { el.style.width = el.dataset.w + '%'; }); }   // CSSOM: allowed under strict CSP
+
+  /* ---------------- budget choice (HITL) ---------------- */
+  function renderBudgetChoice(i) {
+    const opt = (o, k) => `<div class="choice"><input type="radio" name="bc" id="bc-${k}" value="${esc(o.id)}" ${k === 0 ? 'checked' : ''}>
+      <label for="bc-${k}"><div class="c-top"><span>${esc(o.label)}</span><span>${money(o.total_usd)}</span></div>
+        <div class="c-sub">${o.within_budget ? '<span class="badge ok">Within your budget</span>' : `<span class="badge warn">${money(o.over_by_usd)} over your budget</span>`} · ${esc(o.days)} days</div>
+        ${(o.changes || []).length ? `<ul>${o.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</label></div>`;
+    show(`<section class="card"><h2>Let's make it work for your budget</h2><p class="muted">${esc(i.message)}</p>
+      <form id="bc-form"><div class="choices" role="radiogroup" aria-label="Budget options">${i.options.map(opt).join('')}</div>
+      <div class="row-end"><button class="btn ghost" type="button" id="bc-cancel">Cancel</button><button class="btn primary" type="submit">Continue with this option</button></div></form></section>`);
+    $('#bc-cancel').addEventListener('click', reset);
+    $('#bc-form').addEventListener('submit', e => { e.preventDefault(); resume({ choice: $('input[name="bc"]:checked').value }, 'Building your plan'); });
+    $('#bc-0').focus({ preventScroll: true });
+  }
 
   /* ---------------- approval ---------------- */
   function renderApproval(i) {

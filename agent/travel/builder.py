@@ -1,7 +1,7 @@
 """Wires the stages into the LangGraph state machine.
 
  guard_input -> understand -> load_profile -> resolve --(missing?)--> ask_missing (HITL) -> resolve
- resolve -> manager -> [flight|hotel|places workers in parallel] -> synthesize -> reviewer
+ resolve -> manager -> [flight|hotel|places workers in parallel] -> budget_gate (fit to budget / HITL choice) -> synthesize -> reviewer
  reviewer --(issues, retries left)--> manager     (only the workers the reviewer blamed re-run)
  reviewer -> judge --(low score, retry left)--> synthesize
  judge -> media (licensed photos) -> output_guard -> approval (HITL) --(edit)--> manager | --(approve)--> memory_writer
@@ -37,9 +37,10 @@ def build_graph(deps: Deps, checkpointer=None):
     g.add_edge("abort", END)
 
     g.add_conditional_edges("manager", planning["routes"]["route_workers"],
-                            ["flight_worker", "hotel_worker", "places_worker", "synthesize"])
+                            ["flight_worker", "hotel_worker", "places_worker", "budget_gate"])
     for w in ("flight_worker", "hotel_worker", "places_worker"):
-        g.add_edge(w, "synthesize")
+        g.add_edge(w, "budget_gate")
+    g.add_edge("budget_gate", "synthesize")
     g.add_edge("synthesize", "reviewer")
 
     g.add_conditional_edges("reviewer", quality["routes"]["route_review"], ["manager", "judge"])

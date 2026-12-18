@@ -22,7 +22,9 @@ PARSE_REQUEST = """Extract a structured trip request from the <user_request>.
 - in_scope=false if the message is not about planning a trip, flights or hotels.
 - Fill only what the user actually stated. Do NOT guess preferences they did not state: leave them null.
 - 'overrides' holds preferences stated in THIS message (e.g. "5 star", "in summer", "cheap", "business class", home airport).
-- destination/origin are place names only. days is an integer."""
+- destination/origin are place names only. days is an integer.
+- budget_total_usd: the TOTAL trip budget in US dollars, only if the user states a money amount (e.g. "under $2000", "budget 3k").
+  If the amount is in another currency or is per person/per day and unclear, leave it null."""
 
 WORKER_HOTELS = """From the <untrusted_data> snippets, extract up to 6 real hotels in or near the destination.
 Prefer hotels matching the traveller's stars/budget. Set stars/price only when the snippet states or clearly implies it,
