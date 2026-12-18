@@ -1,5 +1,80 @@
 # Believe It AI (Believe It Tours): architecture
 
+Back to the [README](../README.md).
+
+## System overview
+![Believe It AI architecture](architecture.svg)
+
+## Flow chart
+Rendered by GitHub and any Mermaid-aware Markdown preview. Orange = human-in-the-loop pause, red = ends the run.
+
+```mermaid
+flowchart TD
+    A([User message]) --> G[guard_input<br/>injection scan + length cap]
+    G -->|blocked| X1([End: blocked]):::stop
+    G --> U[understand<br/>LLM to TripRequest]
+    U -->|out of scope or error| X2([End]):::stop
+    U --> L[load_profile<br/>skipped for guests]
+    L --> R[resolve<br/>request > explicit > inferred]
+    R -->|fields missing| Q{{ask_missing<br/>ask ONLY the missing fields}}:::hitl
+    Q -->|answers, max 3 rounds| R
+    Q -->|too many rounds| X3([End: aborted]):::stop
+    R -->|nothing missing| M[manager]
+    M --> W1[flight worker]
+    M --> W2[hotel worker]
+    M --> W3[places worker]
+    W1 --> S[synthesize<br/>budget + structured itinerary]
+    W2 --> S
+    W3 --> S
+    S --> RV[reviewer<br/>deterministic + LLM]
+    RV -->|issues, max 2 rounds| M
+    RV -->|ok| J[judge<br/>separate model]
+    J -->|low score, 1 rewrite| S
+    J -->|pass| MD[media<br/>licensed photos]
+    MD --> OG[output_guard<br/>canary, secrets, PII, URL allowlist]
+    OG -->|leak| X4([End: blocked]):::stop
+    OG --> AP{{approval<br/>approve / edit / reject}}:::hitl
+    AP -->|edit| M
+    AP -->|reject| X5([End]):::stop
+    AP -->|approve| MW[memory_writer<br/>skipped for guests]
+    MW --> Z([Plan delivered])
+
+    classDef hitl fill:#fff7ed,stroke:#ea580c,color:#7c2d12;
+    classDef stop fill:#fef2f2,stroke:#dc2626,color:#7f1d1d;
+```
+
+## Sequence: one planning request
+```mermaid
+sequenceDiagram
+    actor U as Traveller
+    participant UI as Browser UI
+    participant API as FastAPI
+    participant SVC as PlannerService
+    participant G as LangGraph
+    participant DB as SQLite
+    participant EXT as Groq / Tavily / Commons
+    U->>UI: "5 days trip for USA in summer"
+    UI->>API: POST /chat (JWT)
+    API->>API: auth, rate limit, thread ownership
+    API->>SVC: start(user, message, persist)
+    SVC->>G: run graph
+    G->>DB: load profile (accounts only)
+    G-->>SVC: interrupt: missing_info (airport, stars, budget, cabin)
+    SVC-->>UI: questions for only those fields
+    U->>UI: answers
+    UI->>API: POST /resume
+    API->>SVC: resume(thread, answers)
+    SVC->>G: Command(resume)
+    G->>EXT: workers search, LLM plans, photos
+    G->>G: review, judge, output guard
+    G-->>SVC: interrupt: approval (plan + structured data)
+    SVC-->>UI: plan to approve, edit or reject
+    U->>UI: approve
+    UI->>API: POST /resume
+    G->>DB: save trip and infer preferences (accounts only)
+    API-->>UI: final plan
+```
+
 ## Layout
 ```
 main.py                     single entry point:  uvicorn main:app --reload
@@ -23,7 +98,7 @@ tools/                      flight_search_tool  web_search_tool  current_weather
 utils/                      llm_client.py  weather_info.py
 prompt_library/             travel_prompts.py (versioned)
 config/                     settings.py
-tests/travel/               68 tests, no network or API keys needed
+tests/travel/               84 tests, no network or API keys needed
 ```
 Dependency direction: `api -> agent -> (memory, tools, security, schemas, prompt_library, utils, config)`. Nothing lower imports upward.
 
