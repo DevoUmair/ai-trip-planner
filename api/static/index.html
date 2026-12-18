@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Believe It AI · Travel concierge by Believe It Tours</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='19' font-size='19'%3E%E2%9C%88%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+  <!-- ============ AUTH ============ -->
+  <main id="auth-view" class="auth" hidden>
+    <section class="auth-card">
+      <div class="brand brand-lg"><span class="logo" aria-hidden="true"></span><span class="brand-text"><span data-brand="name">Believe It AI</span><small>by <span data-brand="company">Believe It Tours</span></small></span></div>
+      <h1 data-brand="tagline">Your next journey starts here.</h1>
+      <p class="muted">Tell me where you'd like to go. I'll plan flights, hotels and a day-by-day itinerary around your taste, budget and season, and I only ask what I don't already know. The <span data-brand="company">Believe It Tours</span> team takes it from there.</p>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-login" aria-selected="true" data-tab="login">Sign in</button>
+        <button role="tab" id="tab-register" aria-selected="false" data-tab="register">Create account</button>
+      </div>
+      <form id="auth-form" novalidate>
+        <label>Email<input id="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters"></label>
+        <p id="auth-error" class="error" role="alert" hidden></p>
+        <button class="btn primary wide" id="auth-submit" type="submit">Sign in</button>
+      </form>
+      <div class="or" aria-hidden="true"><span>or</span></div>
+      <button class="btn ghost wide" id="guest-btn" type="button">Continue as guest</button>
+      <p class="muted guest-note">Guest mode needs no account, but nothing is saved: I'll ask for your preferences every time and won't remember your trips.</p>
+    </section>
+  </main>
+
+  <!-- ============ APP ============ -->
+  <div id="app-view" class="shell" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo" aria-hidden="true"></span><span class="brand-text"><span data-brand="name">Believe It AI</span><small>by <span data-brand="company">Believe It Tours</span></small></span></div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode" title="Toggle theme"></button>
+        <button class="btn ghost" id="logout-btn">Sign out</button>
+      </div>
+    </header>
+
+    <div id="guest-banner" class="guest-banner" hidden>
+      <span><strong>Guest mode</strong>: your preferences and trips aren't saved.</span>
+      <button class="btn primary sm" id="guest-upgrade" type="button">Create a free account</button>
+    </div>
+
+    <div class="layout">
+      <main id="main" class="stage" tabindex="-1">
+        <section class="composer card" id="composer">
+          <h2>Where to next?</h2>
+          <form id="plan-form">
+            <label class="sr" for="message">Describe your trip</label>
+            <textarea id="message" rows="2" maxlength="1500" placeholder="e.g. 7 days in Sri Lanka for two, mid-range"></textarea>
+            <div class="composer-foot">
+              <div class="chips" id="examples" aria-label="Examples"></div>
+              <button class="btn primary" id="plan-btn" type="submit">Plan my trip</button>
+            </div>
+          </form>
+        </section>
+        <div id="stage-content" aria-live="polite"></div>
+      </main>
+
+      <aside class="side" aria-label="Your travel profile">
+        <section class="card" id="profile-card"></section>
+        <section class="card" id="trips-card"></section>
+      </aside>
+    </div>
+  </div>
+
+  <dialog id="confirm"><form method="dialog">
+    <h3 id="confirm-title"></h3><p id="confirm-text" class="muted"></p>
+    <div class="row-end"><button class="btn ghost" value="cancel">Cancel</button><button class="btn danger" value="ok">Delete</button></div>
+  </form></dialog>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

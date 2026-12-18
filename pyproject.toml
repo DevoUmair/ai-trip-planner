@@ -1,41 +1,18 @@
 [project]
-name = "ai-trip-planner"
-version = "0.1.0"
-description = "AI Travel Planner with LangGraph + LangSmith Studio"
+name = "believe-it-ai"
+version = "1.0.0"
+description = "Believe It AI: preference-aware multi-agent travel concierge for Believe It Tours (LangGraph + FastAPI)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-  "fastapi",
-  "uvicorn[standard]",
-  "pydantic",
-  "python-dotenv",
-  "httpx",
-  "requests",
-  "pyyaml",
-  "aiofiles",
-  "langchain",
-  "langchain-core",
-  "langchain-community",
-  "langchain-experimental",
-  "langsmith",
-  "langgraph",
-  "langgraph-prebuilt",
-  "langgraph-checkpoint",
-  "langgraph-sdk",
-  "langgraph-cli[inmem]",
-  "langchain-groq",
-  "langchain-openai",
-  "openai",
-  "groq",
-  "langchain-tavily",
-  "langchain-google-community[places]",
-  "tavily-python",
-  "googlemaps",
+    "fastapi", "uvicorn", "pydantic", "httpx", "requests", "python-dotenv", "PyJWT", "airportsdata",
+    "langgraph", "langgraph-checkpoint-sqlite", "langchain-core", "langchain-groq", "langchain-anthropic",
 ]
 
-[build-system]
-requires = ["setuptools>=61"]
-build-backend = "setuptools.build_meta"
+[project.optional-dependencies]
+dev = ["pytest"]
 
-[tool.setuptools.packages.find]
-include = ["agent*", "tools*", "utils*", "prompt_library*"]
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

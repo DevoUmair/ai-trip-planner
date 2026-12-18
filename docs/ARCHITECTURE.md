@@ -1,0 +1,96 @@
+# Believe It AI (Believe It Tours): architecture
+
+## Layout
+```
+main.py                     single entry point:  uvicorn main:app --reload
+agent/travel/               the multi-agent pipeline
+  state.py                  State, reducers, Deps (everything injectable)
+  builder.py                wires the stages into the LangGraph
+  service.py                start/resume runtime, per-user thread ownership
+  formatting.py             final Markdown plan with provenance
+  nodes/   intake.py        guard -> understand -> profile -> resolve -> ask ONLY missing (HITL)
+           planning.py      manager + parallel worker fan-out + synthesis
+           quality.py       reviewer loop + LLM-as-judge
+           delivery.py      output guard -> approval (HITL) -> memory write
+  workers/ flight hotel places budget itinerary media facts estimates common
+  review/  reviewer.py (deterministic + LLM)   judge.py
+api/                        app.py (factory + security headers) dependencies models wiring routes/{auth,chat,profile}
+  static/                   index.html styles.css app.js  (strict CSP: no inline script/style)
+schemas/                    preferences  trip  plan  review          (pydantic contracts)
+memory/                     store.py (users, prefs, trips)  preferences.py (resolve / ask-only-missing)
+security/                   injection  guardrails  auth
+tools/                      flight_search_tool  web_search_tool  current_weather_tool  image_search_tool  resilience
+utils/                      llm_client.py  weather_info.py
+prompt_library/             travel_prompts.py (versioned)
+config/                     settings.py
+tests/travel/               68 tests, no network or API keys needed
+```
+Dependency direction: `api -> agent -> (memory, tools, security, schemas, prompt_library, utils, config)`. Nothing lower imports upward.
+
+## Flow
+```
+guard_input -> understand -> load_profile -> resolve --missing?--> ask_missing (HITL) -> resolve
+resolve -> manager -> flight | hotel | places workers (parallel) -> synthesize (budget + itinerary)
+-> reviewer --issues--> manager (re-runs only the blamed workers, max 2 rounds)
+-> judge --low score--> synthesize (1 rewrite) -> media (licensed photos) -> output_guard -> approval (HITL)
+-> approve: memory_writer | edit: manager | reject: end
+```
+
+## Personalisation: ask only what's missing
+Priority: this message > explicit profile > inferred profile > ask. Core fields: home airport, hotel stars, budget
+level, season, cabin. A fully-known user gets a plan with zero questions. A request value ("cheap trip") overrides the
+profile for that trip only and is never saved. Inferred prefs need >= 2 approved trips and >= 60% agreement and never
+overwrite explicit ones. Users can view, forget and delete everything (`/profile`).
+
+## Photos (openly licensed, never generated)
+Plans include destination, per-day and gallery photos (`tools/image_search_tool.py`, `agent/travel/workers/media.py`).
+- **Wikimedia Commons** is the default source: free, **no API key**. Pexels is an optional second source, used only if
+  `PEXELS_API_KEY` is set (Pexels has paused new keys). `IMAGES_ENABLED=false` turns photos off.
+- No image generation and no scraping. Only JPEG landscape files >= 1000px with a clearly free licence are accepted:
+  CC0, CC BY, CC BY-SA or public domain. NC/ND licences, files with usage `Restrictions`, non-free flags, maps, logos and
+  portraits are skipped. If nothing qualifies, or a provider fails, that slot simply has no photo.
+- CC BY / BY-SA require attribution, so every photo shows "Photo: <author> - <licence> - <provider>", each linked
+  (author/licence to the Commons file page and the licence text). The footer lists the providers actually used.
+- Commons search needs every word to match, so a 3+ word query is retried with trailing words dropped ("Sigiriya Sri Lanka" -> "Sigiriya").
+- Hotels get **no** stock photos: a generic photo would misrepresent a specific property. Photos are labelled illustrative.
+- Only place names are sent to the provider (never user data); requests carry a User-Agent naming the company site (`BRAND_URL`).
+  Image/page URLs are validated to Wikimedia/Pexels hosts, alt text and names are HTML-stripped and sanitised, and the CSP allows
+  `img-src` for `'self' data:`, `upload.wikimedia.org`, `thumb.wikimedia.org` and `images.pexels.com` only.
+- Results are cached 24 h ("no result" too; transient errors are not). Relevance on Commons is uneven for lesser-known places.
+  Long-term, swap in Believe It Tours' own photo library (same `image_search` interface): best quality and no attribution burden.
+- The itinerary is structured (`DayPlan`: title, highlight, morning/afternoon/evening, meals, transport) so each day can carry a photo;
+  it is rendered to Markdown for review, print and WhatsApp. The structured data is scrubbed by the same output guard as the Markdown.
+
+## Accounts and guests
+- **Registered user:** full personalisation: profile, learned preferences, trip history, `/profile` endpoints.
+- **Guest** (`POST /auth/guest`, no signup): short-lived token (`tier=guest`, id `guest:<random>`, no row in `users`).
+  Nothing is read from or written to long-term memory (`persist=False` in graph state), so every preference is asked
+  each time, `/profile` returns 403, and approving a plan stores nothing. Guests have a stricter rate limit applied per
+  token **and per IP** (a guest can mint new tokens), and new guest sessions are capped per IP per hour.
+  `ALLOW_GUESTS=false` turns the feature off. Behind a reverse proxy run uvicorn with `--proxy-headers` so IP limits see real clients.
+
+## Security
+| Threat | Defence |
+|---|---|
+| Injection in user text | heuristic detector (NFKC, zero-width/homoglyph normalisation) blocks before any LLM call; same gate on answers and edit requests |
+| Injection via web/tool data | sanitised at the tool boundary, fenced in `<untrusted_data>`; prompts declare fenced text is data |
+| Injection becoming actions | workers emit Pydantic objects; no tool has side effects; booking not implemented |
+| Prompt/secret leak | per-process canary in every system prompt; keys/JWT/PII redacted from output |
+| Hallucinated links | output URLs not returned by a tool are removed |
+| Memory poisoning | only validated structured fields, only after explicit approval |
+| Cross-user access | user_id only from JWT; queries scoped by it; thread ids `user:uuid` re-verified (404 on mismatch) |
+| Abuse | scrypt passwords, short-lived JWT, per-user rate limit, input caps, bounded loops |
+
+## Run
+```
+cp .env.example .env          # fill keys
+uvicorn main:app --reload     # UI at http://127.0.0.1:8000/   API docs at /docs
+pytest
+```
+
+## Known limits
+- **Fares:** Amadeus Self-Service (the original priced-fare source) was shut down on 17 Jul 2026, so without another
+  provider flight prices are labelled estimates. AviationStack gives live schedules but no fares. `tools/flight_search_tool.py`
+  is the single place to plug in a replacement fares API.
+- Booking is not implemented. Season -> date mapping assumes the northern hemisphere unless a start date is given.
+- Rate limiter and caches are in-process: use Redis/Postgres for multi-instance deployments.
