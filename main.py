@@ -1,36 +1,77 @@
+from env_loader import load_app_env
+
+load_app_env()
+
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from agent.agentic_workflow import GraphBuilder
 from starlette.responses import JSONResponse
 import os
+from typing import Any
+from utils.save_to_document import save_document
 
-app = FastAPI()
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+STATIC_DIR = os.path.join(BASE_DIR, "static")
+
+app = FastAPI(title="WanderPlan Travel Agent")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
 
 class QueryRequest(BaseModel):
-    query : str
-    
-app.post("/query")
-async def query_travel_agent(query : QueryRequest):
+    query: str
+
+
+def extract_text_from_output(output: Any) -> str:
+    if output is None:
+        return ""
+    if isinstance(output, str):
+        return output
+    if isinstance(output, dict):
+        if "messages" in output:
+            return extract_text_from_output(output["messages"])
+        if "content" in output:
+            return extract_text_from_output(output["content"])
+        if "output" in output:
+            return extract_text_from_output(output["output"])
+        return str(output)
+    if isinstance(output, list):
+        for item in reversed(output):
+            text = extract_text_from_output(item)
+            if text:
+                return text
+        return ""
+    if hasattr(output, "content"):
+        return extract_text_from_output(getattr(output, "content"))
+    return str(output)
+
+
+@app.get("/")
+async def home():
+    return FileResponse(os.path.join(STATIC_DIR, "index.html"))
+
+
+@app.post("/query")
+async def query_travel_agent(request: QueryRequest):
     try:
-        print(query)
+        print(request)
         graph = GraphBuilder(model_provider="groq")
-        react_app=graph()
+        react_app = graph()
 
-        png_graph = react_app.get_graph().draw_mermaid_png()
-        with open("my_graph.png", "wb") as f:
-            f.write(png_graph)
+        try:
+            png_graph = react_app.get_graph().draw_mermaid_png()
+            with open("my_graph.png", "wb") as f:
+                f.write(png_graph)
+            print(f"Graph saved as 'my_graph.png' in {os.getcwd()}")
+        except Exception as graph_err:
+            print(f"Skipping graph image export: {graph_err}")
 
-        print(f"Graph saved as 'my_graph.png' in {os.getcwd()}")
-
-        messages={"messages": [query.question]}
+        messages = {"messages": [request.query]}
         output = react_app.invoke(messages)
+        final_output = extract_text_from_output(output)
+        save_document(final_output)
 
-        if isinstance(output, dict) and "messages" in output:
-            final_output = output["messages"][-1].content
-        else:
-            final_output = str(output)
-        
         return {"answer": final_output}
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
-    
