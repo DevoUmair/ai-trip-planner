@@ -16,9 +16,8 @@
     hotel_stars: [[1, '1★'], [2, '2★'], [3, '3★'], [4, '4★'], [5, '5★']],
   };
   const pretty = (f, v) => (OPTIONS[f]?.find(o => String(o[0]) === String(v))?.[1]) ?? v;
-  const EXAMPLES = ['Beach escape, 7 days in Sri Lanka', '5 days in the hill country under $1,500', 'Safari journey, 8 days', 'Cambodia and Vietnam, 12 days'];
-  const STEPS = ['Understanding your request', 'Applying your travel profile', 'Searching flights, hotels & places', 'Reviewing and quality-checking the plan'];
-
+  const EXAMPLES = ['8-day safari, any country', 'Beach escape, 7 days in Sri Lanka', '5 days in the hill country under $1,500', 'Cambodia and Vietnam, 12 days'];
+  
   const S = { lastData: null, brand: { name: 'Believe It AI', company: 'Believe It Tours', tagline: '', whatsapp: '' }, token: sessionStorage.getItem('sp_token'), guest: sessionStorage.getItem('sp_guest') === '1', thread: null, timer: null };
 
   /* ---------------- api ---------------- */
@@ -97,36 +96,58 @@
   function show(html, focus = true) { stage().innerHTML = html; if (focus) $('#main').focus({ preventScroll: true }); stage().scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   function setBusy(on) { $('#plan-btn').disabled = on; $('#message').disabled = on; }
 
-  function startProgress(label = 'Working on your trip') {
-    let i = 0, t0 = Date.now();
-    const render = () => show(`<section class="card progress"><h3><span>${esc(label)}</span><span class="muted" id="elapsed"></span></h3>
-      <ol class="steps">${STEPS.map((s, k) => `<li class="${k < i ? 'done' : k === i ? 'active' : ''}"><span class="dot">${k < i ? '✓' : ''}</span>${esc(s)}</li>`).join('')}</ol>
-      <p class="muted">This usually takes under a minute. Live prices and reviews are checked before anything is shown.</p></section>`, false);
-    render(); stopProgress();
-    S.timer = setInterval(() => { i = Math.min(i + (Date.now() - t0 > (i + 1) * 7000 ? 1 : 0), STEPS.length - 1); render(); const el = $('#elapsed'); if (el) el.textContent = Math.round((Date.now() - t0) / 1000) + 's'; }, 1000);
+  // Live view of which agent is working, from the server's real graph events.
+  const AGENTS = [
+    ['understand', 'Concierge', 'Reading your request'], ['load_profile', 'Memory', 'Applying your travel profile'],
+    ['scout_destinations', 'Destination Scout', 'Choosing where you could go'], ['flight_worker', 'Flight agent', 'Searching flights'],
+    ['hotel_worker', 'Hotel agent', 'Finding places to stay'], ['places_worker', 'Places agent', 'Attractions and weather'],
+    ['budget_gate', 'Budget optimizer', 'Fitting your budget'], ['synthesize', 'Itinerary writer', 'Writing your days'],
+    ['reviewer', 'Reviewer', 'Checking the plan'], ['judge', 'Judge', 'Scoring quality'], ['media', 'Photo agent', 'Licensed photos'],
+  ];
+  const ALWAYS = ['flight_worker', 'hotel_worker', 'places_worker', 'synthesize', 'reviewer', 'judge'];
+  function startProgress(label = 'Your travel agents are working', runId) {
+    const t0 = Date.now(); let events = [], alive = true;
+    const render = () => {
+      const st = {}; events.forEach(e => { st[e.agent] = e.state; });
+      const rows = AGENTS.filter(([id]) => st[id] || ALWAYS.includes(id)).map(([id, name, what]) => {
+        const c = st[id] === 'done' ? 'done' : st[id] === 'running' ? 'active' : '';
+        return `<li class="${c}"><span class="dot">${c === 'done' ? '✓' : ''}</span><span><b>${esc(name)}</b> <span class="muted">${esc(what)}</span></span></li>`;
+      }).join('');
+      show(`<section class="card progress"><h3><span>${esc(label)}</span><span class="muted">${Math.round((Date.now() - t0) / 1000)}s</span></h3>
+        <ol class="steps">${rows}</ol><p class="muted">Each tick is a real agent finishing its job.</p></section>`, false);
+    };
+    stopProgress(); render();
+    S.timer = setInterval(async () => {
+      try { const j = await api('/progress/' + runId); if (j.events.length) events = j.events; } catch { /* keep the last state */ }
+      if (alive && S.timer) render();
+    }, 1000);
+    return () => { alive = false; };
   }
   function stopProgress() { clearInterval(S.timer); S.timer = null; }
+  const newRun = () => (crypto.randomUUID ? crypto.randomUUID() : 'run-' + Date.now() + '-' + Math.random().toString(16).slice(2, 10));
 
   /* ---------------- chat flow ---------------- */
   $('#plan-form').addEventListener('submit', async e => {
     e.preventDefault();
     const msg = $('#message').value.trim(); if (!msg) { $('#message').focus(); return; }
-    setBusy(true); startProgress();
-    try { handle(await api('/chat', 'POST', { message: msg })); }
-    catch (err) { showMessage(err.message, 'bad'); }
-    finally { stopProgress(); setBusy(false); }
+    const run_id = newRun();
+    setBusy(true); const done = startProgress(undefined, run_id);
+    try { const r = await api('/chat', 'POST', { message: msg, run_id }); done(); stopProgress(); handle(r); }
+    catch (err) { done(); stopProgress(); showMessage(err.message, 'bad'); }
+    finally { setBusy(false); }
   });
   async function resume(value, label) {
-    setBusy(true); startProgress(label);
-    try { handle(await api('/resume', 'POST', { thread_id: S.thread, value })); }
-    catch (err) { showMessage(err.message, 'bad'); }
-    finally { stopProgress(); setBusy(false); }
+    const run_id = newRun();
+    setBusy(true); const done = startProgress(label, run_id);
+    try { const r = await api('/resume', 'POST', { thread_id: S.thread, value, run_id }); done(); stopProgress(); handle(r); }
+    catch (err) { done(); stopProgress(); showMessage(err.message, 'bad'); }
+    finally { setBusy(false); }
   }
   function handle(r) {
     S.thread = r.thread_id;
     if (r.status === 'interrupted') {
       const t = r.interrupt.type;
-      return t === 'missing_info' ? renderMissing(r.interrupt) : t === 'budget_choice' ? renderBudgetChoice(r.interrupt) : renderApproval(r.interrupt);
+      return t === 'missing_info' ? renderMissing(r.interrupt) : t === 'budget_choice' ? renderBudgetChoice(r.interrupt) : t === 'destination_choice' ? renderDestinations(r.interrupt) : renderApproval(r.interrupt);
     }
     if (r.status === 'done') { if (!S.guest) loadProfile(); return renderDone(r.answer); }
     const tone = { blocked: 'bad', error: 'bad', aborted: 'warn', out_of_scope: 'warn', rejected: 'ok' }[r.status] || 'warn';
@@ -291,11 +312,26 @@
   }
   function applyWidths() { $$('[data-w]').forEach(el => { el.style.width = el.dataset.w + '%'; }); }   // CSSOM: allowed under strict CSP
 
+  /* ---------------- destination choice (HITL) ---------------- */
+  function renderDestinations(i) {
+    const opt = (o, k) => `<div class="choice"><input type="radio" name="dc" id="dc-${k}" value="${esc(o.id)}" ${k === 0 ? 'checked' : ''}>
+      <label for="dc-${k}"><div class="c-top"><span>${esc(o.name)}</span><span class="muted">${esc(o.best_months ? 'Best ' + o.best_months : '')}</span></div>
+        <div class="c-sub">Arrive in ${esc(o.gateway_city)}</div><div>${esc(o.why)}</div></label></div>`;
+    show(`<section class="card"><h2>Where should we go?</h2><p class="muted">${esc(i.message)}</p>
+      <form id="dc-form"><div class="choices" role="radiogroup" aria-label="Destination ideas">${i.options.map(opt).join('')}</div>
+      <label for="dc-other">Or name a city or country yourself</label><input id="dc-other" maxlength="60" placeholder="optional">
+      <p class="muted"><small>Rough cost for ${esc(i.days)} days in your style: about ${money(i.estimate_usd)} (a general estimate, not specific to a country)${i.cap_usd ? `; your budget is ${money(i.cap_usd)}` : ''}.</small></p>
+      <div class="row-end"><button class="btn ghost" type="button" id="dc-cancel">Cancel</button><button class="btn primary" type="submit">Plan this one</button></div></form></section>`);
+    $('#dc-cancel').addEventListener('click', reset);
+    $('#dc-form').addEventListener('submit', e => { e.preventDefault(); resume({ choice: $('input[name="dc"]:checked').value, other: $('#dc-other').value.trim() }, 'Planning your trip'); });
+    $('#dc-0').focus({ preventScroll: true });
+  }
+
   /* ---------------- budget choice (HITL) ---------------- */
   function renderBudgetChoice(i) {
     const opt = (o, k) => `<div class="choice"><input type="radio" name="bc" id="bc-${k}" value="${esc(o.id)}" ${k === 0 ? 'checked' : ''}>
       <label for="bc-${k}"><div class="c-top"><span>${esc(o.label)}</span><span>${money(o.total_usd)}</span></div>
-        <div class="c-sub">${o.within_budget ? '<span class="badge ok">Within your budget</span>' : `<span class="badge warn">${money(o.over_by_usd)} over your budget</span>`} · ${esc(o.days)} days</div>
+        <div class="c-sub">${o.within_budget ? '<span class="badge ok">Within your budget</span>' : `<span class="badge warn">${money(o.over_by_usd)} over your budget</span>`} · ${esc(o.days)} ${o.days === 1 ? 'day' : 'days'}</div>
         ${(o.changes || []).length ? `<ul>${o.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</label></div>`;
     show(`<section class="card"><h2>Let's make it work for your budget</h2><p class="muted">${esc(i.message)}</p>
       <form id="bc-form"><div class="choices" role="radiogroup" aria-label="Budget options">${i.options.map(opt).join('')}</div>
@@ -308,10 +344,10 @@
   /* ---------------- approval ---------------- */
   function renderApproval(i) {
     const conflicts = (i.conflicts || []).map(c => `<div class="banner warn">You asked for <b>${esc(pretty(c.field, c.requested))}</b> this time, but your ${esc(c.stored_source === 'inferred' ? 'learned' : 'saved')} preference is <b>${esc(pretty(c.field, c.stored))}</b>. I used your request for this trip only.</div>`).join('');
-    show(`${i.note ? `<div class="banner warn" role="alert">${esc(i.note)}</div>` : ''}${conflicts}${i.budget_warning ? '<div class="banner bad">This plan is more than 10% over your budget. Approve it, or ask for a cheaper version.</div>' : ''}
+    show(`${i.note ? `<div class="banner warn" role="alert">${esc(i.note)}</div>` : ''}${conflicts}${i.low_quality ? `<div class="banner bad" role="alert"><b>This plan did not pass our checks.</b> Please don\'t rely on it yet: use “Request changes” or discard it.${(i.problems || []).length ? `<ul>${i.problems.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>` : ''}${i.budget_warning ? '<div class="banner bad">This plan is more than 10% over your budget. Approve it, or ask for a cheaper version.</div>' : ''}
       ${i.data ? renderRich(i.data, i) : renderPlan(i.plan, i)}
       <section class="card no-print"><h3>Happy with this plan?</h3><p class="muted">${S.guest ? "You're in guest mode, so nothing is saved. Create an account to keep your preferences and trips." : "Approving saves it to your history so future plans get better."} ${esc(S.brand.company)} confirms final prices and availability.</p>
-        <div class="row-end">${waLink(i.plan)}<button class="btn ghost" id="reject">Discard</button><button class="btn ghost" id="edit-toggle">Request changes</button><button class="btn primary" id="approve">${S.guest ? 'Looks good' : 'Approve &amp; save'}</button></div>
+        <div class="row-end">${waLink(i.plan)}<button class="btn ghost" id="reject">Discard</button><button class="btn ghost" id="edit-toggle">Request changes</button><button class="btn primary" id="approve">${i.low_quality ? 'Use it anyway' : S.guest ? 'Looks good' : 'Approve &amp; save'}</button></div>
         <div class="change-box" id="change-box" hidden><label for="change-text">What should change?</label>
           <textarea id="change-text" rows="2" maxlength="400" placeholder="e.g. cheaper hotels, more food spots, fewer travel days"></textarea>
           <div class="row-end"><button class="btn primary" id="send-change">Revise plan</button></div></div></section>`);

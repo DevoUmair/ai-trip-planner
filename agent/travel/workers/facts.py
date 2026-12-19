@@ -10,7 +10,8 @@ def facts_block(state: dict) -> str:
     req = TripRequest.model_validate(state["request"])
     d = state.get("draft") or {}
     lines = [f"destination: {req.destination}", f"days: {req.days}", f"travelers: {req.travelers}",
-             f"depart_date: {d.get('depart_date')}", f"route: {d.get('origin_iata')} -> {d.get('dest_iata')}"]
+             f"interests: {', '.join(req.interests) or 'none stated'}",
+             f"arrival_city: {req.gateway or 'not set'}", f"depart_date: {d.get('depart_date')}", f"route: {d.get('origin_iata')} -> {d.get('dest_iata')}"]
     for f in d.get("flights", [])[:3]:
         lines.append(f"flight: {f['airline']} {f.get('flight_number') or ''} cabin={f['cabin']} stops={f.get('stops')} "
                      f"price_usd={f.get('price_usd')} source={f['source']}")

@@ -1,7 +1,7 @@
 """Wires the stages into the LangGraph state machine.
 
  guard_input -> understand -> load_profile -> resolve --(missing?)--> ask_missing (HITL) -> resolve
- resolve -> manager -> [flight|hotel|places workers in parallel] -> budget_gate (fit to budget / HITL choice) -> synthesize -> reviewer
+ resolve -> scout (only if no/too-broad destination; HITL pick) -> manager -> [flight|hotel|places workers in parallel] -> budget_gate (fit to budget / HITL choice) -> synthesize -> reviewer
  reviewer --(issues, retries left)--> manager     (only the workers the reviewer blamed re-run)
  reviewer -> judge --(low score, retry left)--> synthesize
  judge -> media (licensed photos) -> output_guard -> approval (HITL) --(edit)--> manager | --(approve)--> memory_writer
@@ -14,6 +14,7 @@ from agent.travel.nodes.delivery import make_delivery_nodes
 from agent.travel.nodes.intake import make_intake_nodes
 from agent.travel.nodes.planning import make_planning_nodes
 from agent.travel.nodes.quality import make_quality_nodes
+from agent.travel.nodes.scout import make_scout_nodes
 from agent.travel.state import Deps, State
 
 
@@ -22,7 +23,7 @@ def build_graph(deps: Deps, checkpointer=None):
     quality, delivery = make_quality_nodes(deps), make_delivery_nodes(deps)
 
     g = StateGraph(State)
-    for stage in (intake, planning, quality, delivery):
+    for stage in (intake, make_scout_nodes(deps), planning, quality, delivery):
         for name, fn in stage["nodes"].items():
             g.add_node(name, fn)
 
@@ -32,7 +33,9 @@ def build_graph(deps: Deps, checkpointer=None):
     g.add_conditional_edges("understand", intake["routes"]["after_understand"], {"load_profile": "load_profile", **ends})
     g.add_edge("load_profile", "resolve")
     g.add_conditional_edges("resolve", intake["routes"]["after_resolve"],
-                            {"manager": "manager", "ask_missing": "ask_missing", "abort": "abort"})
+                            {"manager": "scout_destinations", "ask_missing": "ask_missing", "abort": "abort"})
+    g.add_edge("scout_destinations", "choose_destination")
+    g.add_edge("choose_destination", "manager")
     g.add_edge("ask_missing", "resolve")
     g.add_edge("abort", END)
 

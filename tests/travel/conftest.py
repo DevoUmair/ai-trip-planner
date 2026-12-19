@@ -5,7 +5,7 @@ from config.settings import Settings
 from agent.travel.service import PlannerService
 from agent.travel.state import Deps
 from memory.store import UserStore
-from schemas import (DayPlan, FlightOption, HotelList, HotelOption, ItineraryPlan, JudgeScore, PlacesInfo,
+from schemas import (DayPlan, DestinationIdea, DestinationIdeas, FlightOption, HotelList, HotelOption, ItineraryPlan, JudgeScore, PlacesInfo,
                                       Preferences, ReviewVerdict, TripRequest)
 
 
@@ -38,9 +38,16 @@ class StubLLM:
             if "cheap" in t:
                 o["budget_level"] = "budget"
             b = re.search(r"under \$(\d[\d,]*)", t)
-            return TripRequest(in_scope="trip" in t or "flight" in t, destination=dest.group(1).title() if dest else None,
+            where = "Any Country" if "any country" in t else dest.group(1).title() if dest else None
+            return TripRequest(in_scope="trip" in t or "flight" in t, destination=where,
+                               interests=["safari"] if "safari" in t else [],
                                days=int(d.group(1)) if d else None, overrides=Preferences(**o),
                                budget_total_usd=float(b.group(1).replace(",", "")) if b else None)
+        if schema is DestinationIdeas:
+            return DestinationIdeas(ideas=[DestinationIdea(name="Kenya", country="Kenya", gateway_city="Nairobi", why="Big game.", best_months="Jul-Oct"),
+                                           DestinationIdea(name="Nowhere", gateway_city="Zzzzville", why="No airport."),
+                                           DestinationIdea(name="Tanzania", country="Tanzania", gateway_city="Arusha", why="Serengeti."),
+                                           DestinationIdea(name="South Africa", country="South Africa", gateway_city="Johannesburg", why="Kruger.")])
         if schema is HotelList:
             return HotelList(hotels=[HotelOption(name="Serena Hotel", stars=5, price_per_night_usd=200,
                                                  url="https://good.example/serena"),

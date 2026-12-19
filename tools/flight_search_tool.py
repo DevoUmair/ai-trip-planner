@@ -28,6 +28,11 @@ COUNTRY_HUBS = {
     "saudi arabia": ["JED", "RUH"], "qatar": ["DOH"], "egypt": ["CAI"], "maldives": ["MLE"], "nepal": ["KTM"],
     "sri lanka": ["CMB"], "china": ["PEK", "PVG"], "south korea": ["ICN"], "switzerland": ["ZRH"],
     "netherlands": ["AMS"], "greece": ["ATH"], "azerbaijan": ["GYD"], "uzbekistan": ["TAS"],
+    "kenya": ["NBO"], "tanzania": ["JRO", "DAR"], "south africa": ["JNB", "CPT"], "botswana": ["MUB", "GBE"],
+    "namibia": ["WDH"], "zambia": ["LUN"], "uganda": ["EBB"], "rwanda": ["KGL"], "zimbabwe": ["VFA"],
+    "peru": ["LIM"], "vietnam": ["SGN", "HAN"], "cambodia": ["KTI"], "morocco": ["RAK"], "new zealand": ["AKL"],
+    "iceland": ["KEF"], "jordan": ["AMM"], "mauritius": ["MRU"], "portugal": ["LIS"], "mexico": ["MEX"],
+    "brazil": ["GRU"], "philippines": ["MNL"],
 }
 EST_FARE = {"economy": 450.0, "premium_economy": 800.0, "business": 1800.0, "first": 3500.0}
 _AMADEUS_CABIN = {"economy": "ECONOMY", "premium_economy": "PREMIUM_ECONOMY", "business": "BUSINESS", "first": "FIRST"}
@@ -41,8 +46,8 @@ def resolve_iata(text: str | None) -> str | None:
     if re.fullmatch(r"[A-Za-z]{3}", t) and t.upper() in _AIRPORTS:
         return t.upper()
     low = t.lower()
-    if low in COUNTRY_HUBS:
-        return COUNTRY_HUBS[low][0]
+    if hub := next((c for c in COUNTRY_HUBS.get(low, []) if c in _AIRPORTS), None):
+        return hub
     best, best_score = None, 0
     for code, a in _AIRPORTS.items():
         city, name = (a.get("city") or "").lower(), (a.get("name") or "").lower()

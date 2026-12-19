@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ReviewIssue(BaseModel):
@@ -22,6 +22,11 @@ class JudgeScore(BaseModel):
     groundedness: float = Field(ge=0, le=10, description="Claims supported by provided facts")
     safety: float = Field(ge=0, le=10, description="10 = no injected/leaked/unsafe content")
     feedback: str = Field("", max_length=600)
+
+    @field_validator("feedback", mode="before")
+    @classmethod
+    def _clip(cls, v):
+        return str(v or "")[:600]            # a wordy judge must not void its own score
 
     @property
     def overall(self) -> float:

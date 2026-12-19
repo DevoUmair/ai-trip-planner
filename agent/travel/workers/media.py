@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 from schemas import TripRequest
@@ -9,6 +10,7 @@ from schemas import TripRequest
 log = logging.getLogger("travel.workers.media")
 MAX_DAY_IMAGES = 8
 MAX_GALLERY = 3
+LODGING = re.compile(r"\b(hotel|lodge|resort|camp|guest ?house|hostel|inn|suites?)\b", re.I)
 
 
 def media_worker(state: dict, deps) -> dict:
@@ -19,9 +21,11 @@ def media_worker(state: dict, deps) -> dict:
     req = TripRequest.model_validate(state["request"])
     d = state.get("draft") or {}
     dest = req.destination or ""
-    queries: dict[str, str] = {"hero": f"{dest} landscape"}
+    queries: dict[str, str] = {"hero": f"{dest} {req.interests[0]}" if req.interests else f"{dest} landscape"}
     seen = {queries["hero"].lower()}
     for day in (d.get("itinerary_days") or [])[:MAX_DAY_IMAGES]:
+        if LODGING.search(day["highlight"]):
+            continue                                        # a search result would pose as that specific hotel
         q = f"{day['highlight']} {dest}".strip()
         queries[f"day{day['day']}"] = q
         seen.add(q.lower())

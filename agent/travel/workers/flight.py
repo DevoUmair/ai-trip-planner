@@ -13,7 +13,7 @@ def flight_worker(state: dict, deps) -> dict:
     req = TripRequest.model_validate(state["request"])
     vals = state["resolved"]["values"]
     origin = resolve_iata(req.origin) or vals.get("home_airport")
-    dest = resolve_iata(req.destination)
+    dest = resolve_iata(req.gateway) or resolve_iata(req.destination)
     if not origin or not dest:
         return {"draft": {"flights": []},
                 "warnings": [f"Could not resolve airports (origin={origin}, destination={dest})."]}

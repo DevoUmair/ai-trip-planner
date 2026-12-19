@@ -7,6 +7,7 @@ from agent.travel.state import Deps, State
 from memory.preferences import QUESTIONS, coerce_answers, resolve
 from prompt_library import travel_prompts as P
 from schemas import CORE_PREF_FIELDS, Preferences, TripRequest
+from schemas.trip import is_vague_place
 from security.guardrails import check_input
 from security.injection import scan_injection, wrap_user
 from langgraph.types import interrupt
@@ -28,8 +29,10 @@ def make_intake_nodes(deps: Deps) -> dict:
     def understand(state: State):
         try:
             req = deps.llm.structured(TripRequest, P.system(P.PARSE_REQUEST, s.canary), wrap_user(state["raw_input"]))
-        except Exception:
+        except Exception as e:
             log.exception("understand failed")
+            if getattr(e, "status_code", None) == 429:              # not the user's wording: say what really happened
+                return {"status": "error", "answer": "The AI service has reached its usage limit. Please try again in a few minutes."}
             return {"status": "error", "answer": "Sorry, I couldn't understand that request. Please rephrase it."}
         if not req.in_scope:
             return {"status": "out_of_scope", "answer": "I can help with trip, flight and hotel planning. "
@@ -62,7 +65,8 @@ def make_intake_nodes(deps: Deps) -> dict:
         req = TripRequest.model_validate(state["request"])
         prefs = {k: v for k, v in accepted.items() if k in CORE_PREF_FIELDS}
         if "destination" in accepted:
-            req.destination = str(accepted["destination"])[:60]
+            answer = str(accepted["destination"])[:60]
+            req.destination, req.destination_flexible = (None, True) if is_vague_place(answer) else (answer, False)
         if "days" in accepted:
             req.days = accepted["days"]
         req.overrides = Preferences.model_validate({**req.overrides.known(), **prefs})

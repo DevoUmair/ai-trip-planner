@@ -14,13 +14,15 @@ log = logging.getLogger("travel.workers.places")
 def places_worker(state: dict, deps) -> dict:
     req = TripRequest.model_validate(state["request"])
     season = state["resolved"]["values"].get("season", "any season")
-    results = deps.web_search(f"top attractions and weather in {req.destination} in {season}")
+    themes = " ".join(req.interests)
+    results = deps.web_search(f"top {themes} attractions and weather in {req.destination} in {season}".replace("  ", " "))
     warns: list[str] = []
     info = PlacesInfo()
     if results:
         try:
             data = wrap_untrusted([(r["url"] or "web", f'{r["title"]}. {r["content"]}') for r in results])
-            user = (f"Destination: {req.destination}. Preferred season: {season}.\n"
+            user = (f"Destination: {req.destination}. Preferred season: {season}."
+                    f"{(' Interests: ' + themes + ' (prioritise these).') if themes else ''}\n"
                     f"{('Fix this: ' + feedback_for(state, 'places')) if feedback_for(state, 'places') else ''}\n{data}")
             info = deps.llm.structured(PlacesInfo, P.system(P.WORKER_PLACES, deps.settings.canary), user)
             allowed = {r["url"] for r in results if r["url"]}

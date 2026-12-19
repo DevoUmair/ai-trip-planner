@@ -16,6 +16,13 @@ def _fit_lines(fit: dict | None, b: dict) -> list[str]:
     return [f"- _{head}_"] + [f"  - {c}" for c in fit.get("changes", [])]
 
 
+def _warnings(state: State) -> list[str]:
+    """De-duplicated; only the latest review summary is kept."""
+    items = list(dict.fromkeys(state.get("warnings") or []))
+    reviews = [w for w in items if w.startswith("Some automated review checks")]
+    return [w for w in items if w not in reviews[:-1]]
+
+
 def compose_plan(state: State) -> tuple[str, set[str]]:
     req = TripRequest.model_validate(state["request"])
     res, d = state["resolved"], state.get("draft") or {}
@@ -55,7 +62,7 @@ def compose_plan(state: State) -> tuple[str, set[str]]:
             L.append(f"- _Estimated parts: {', '.join(b['estimated_parts'])}_")
         L += _fit_lines(state.get("budget_fit"), b)
     L += ["", "## Itinerary", d.get("itinerary", "")]
-    warns = list(dict.fromkeys(state.get("warnings") or []))
+    warns = _warnings(state)
     if warns:
         L += ["", "## Notes"] + [f"- {w}" for w in warns]
     company = get_settings().brand_company
@@ -91,7 +98,7 @@ def build_plan_data(state: State) -> dict:
         "budget": budget, "budget_fit": state.get("budget_fit"), "itinerary_days": days, "tips": d.get("tips", []),
         "hero": media.get("hero"), "gallery": media.get("gallery") or [],
         "credits": _credits(media) if any_image else [],
-        "warnings": list(dict.fromkeys(state.get("warnings") or [])),
+        "warnings": _warnings(state),
         "disclaimer": (f"Prices are indicative. Final quotes, availability, visas and inclusions are confirmed by the "
                        f"{get_settings().brand_company} team before you book."),
     }

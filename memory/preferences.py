@@ -12,7 +12,7 @@ from config.settings import Settings
 from schemas import CORE_PREF_FIELDS, Preferences, TripRequest
 
 QUESTIONS = {
-    "destination": "Where would you like to travel to?",
+    "destination": "Where would you like to travel to? (or say 'anywhere')",
     "days": "How many days is the trip?",
     "home_airport": "Which airport (3-letter code or city) will you depart from?",
     "hotel_stars": "What hotel star rating do you prefer (1-5)?",
@@ -50,6 +50,8 @@ def resolve(profile: dict[str, dict], request: TripRequest, settings: Settings) 
             res.values[f], res.sources[f] = stored["value"], stored["source"]
     # An origin named in the message doubles as a departure hint (resolved to IATA later by the flight worker).
     res.missing = [f for f in TRIP_FIELDS if not getattr(request, f)]
+    if request.destination_flexible or request.interests:        # the Destination Scout will propose places
+        res.missing = [f for f in res.missing if f != "destination"]
     for f in CORE_PREF_FIELDS:
         if f == "home_airport" and request.origin:
             continue

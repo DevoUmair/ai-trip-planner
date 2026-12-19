@@ -11,6 +11,8 @@ from security.injection import wrap_untrusted
 
 log = logging.getLogger("travel.workers.hotel")
 
+MIN_NIGHTLY = {1: 6, 2: 12, 3: 20, 4: 40, 5: 70}      # below this a "nightly price" from a web snippet is not believable
+
 
 def _estimated_hotels(stars: int, dest: str) -> list[dict]:
     s = stars or 3
@@ -22,17 +24,24 @@ def hotel_worker(state: dict, deps) -> dict:
     req = TripRequest.model_validate(state["request"])
     vals = state["resolved"]["values"]
     stars, level = vals.get("hotel_stars", 3), vals.get("budget_level", "mid")
-    results = deps.web_search(f"best {stars} star hotels in {req.destination} {level} prices per night")
+    place = f"{req.gateway}, {req.destination}" if req.gateway else req.destination
+    themes = " ".join(req.interests)
+    results = deps.web_search(f"best {stars} star {themes} hotels in {place} {level} prices per night".replace("  ", " "))
     warns: list[str] = []
     hotels: list[dict] = []
     if results:
         try:
             data = wrap_untrusted([(r["url"] or "web", f'{r["title"]}. {r["content"]}') for r in results])
-            user = (f"Traveller wants {stars}-star, {level} budget in {req.destination}.\n"
+            user = (f"Traveller wants {stars}-star, {level} budget in {place}."
+                    f"{(' Interests: ' + themes + '.') if themes else ''}\n"
                     f"{('Fix this: ' + feedback_for(state, 'hotel')) if feedback_for(state, 'hotel') else ''}\n{data}")
             parsed = deps.llm.structured(HotelList, P.system(P.WORKER_HOTELS, deps.settings.canary), user)
             allowed = {r["url"] for r in results if r["url"]}
             for h in parsed.hotels[:6]:
+                if not h.in_destination:
+                    continue                                    # a hotel elsewhere must never price this trip
+                if h.price_per_night_usd and h.price_per_night_usd < MIN_NIGHTLY.get(h.stars or stars, 8):
+                    h.price_per_night_usd = None                # implausible web number: keep the hotel, drop the price
                 h.url = h.url if h.url in allowed else None
                 hotels.append(h.model_dump())
         except Exception:

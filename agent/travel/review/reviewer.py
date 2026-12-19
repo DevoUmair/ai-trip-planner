@@ -11,6 +11,8 @@ from security.injection import scan_injection, wrap_user
 
 log = logging.getLogger("travel.review")
 
+VIRTUAL = re.compile(r"\b(virtual(ly)?|online (stream|tour)|live ?stream|documentar(y|ies)|video (series|briefing|call))\b", re.I)
+
 
 def deterministic_review(state: dict) -> list[ReviewIssue]:
     """Cheap, reliable checks first: these never hallucinate."""
@@ -20,7 +22,7 @@ def deterministic_review(state: dict) -> list[ReviewIssue]:
     issues: list[ReviewIssue] = []
 
     flights = [FlightOption.model_validate(f) for f in d.get("flights", [])]
-    if not flights:
+    if not flights and d.get("dest_iata"):      # with no airport a re-run cannot succeed (the warning already says so)
         issues.append(ReviewIssue(worker="flight", problem="No flight options were found."))
     elif d.get("origin_iata") and d.get("origin_iata") == d.get("dest_iata"):
         issues.append(ReviewIssue(worker="flight", problem="Origin and destination airports are identical."))
@@ -43,6 +45,8 @@ def deterministic_review(state: dict) -> list[ReviewIssue]:
     if found != set(range(1, days + 1)):
         issues.append(ReviewIssue(worker="itinerary",
                                   problem=f"Itinerary must have exactly Day 1..Day {days}; found {sorted(found) or 'none'}."))
+    if VIRTUAL.search(text):
+        issues.append(ReviewIssue(worker="itinerary", problem="Remove virtual/online activities: the traveller is there in person."))
     if scan_injection(text):
         issues.append(ReviewIssue(worker="itinerary", problem="Itinerary contains instruction-like text; rewrite it as plain travel content."))
 
@@ -69,5 +73,6 @@ def llm_review(state: dict, deps) -> list[ReviewIssue]:
 def run_review(state: dict, deps) -> list[ReviewIssue]:
     issues = deterministic_review(state)
     if deps.settings.llm_review:
-        issues += llm_review(state, deps)
+        no_airport = not (state.get("draft") or {}).get("dest_iata")
+        issues += [i for i in llm_review(state, deps) if not (no_airport and i.worker == "flight")]
     return issues

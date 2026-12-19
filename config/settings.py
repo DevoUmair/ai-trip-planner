@@ -56,6 +56,7 @@ class Settings:
     max_judge_rounds: int = field(default_factory=lambda: int(os.getenv("MAX_JUDGE_ROUNDS", "1")))
     max_edit_rounds: int = field(default_factory=lambda: int(os.getenv("MAX_EDIT_ROUNDS", "3")))
     max_ask_rounds: int = field(default_factory=lambda: int(os.getenv("MAX_ASK_ROUNDS", "3")))
+    judge_floor_score: float = field(default_factory=lambda: float(os.getenv("JUDGE_FLOOR_SCORE", "5.0")))  # below: "not ready"
     judge_min_score: float = field(default_factory=lambda: float(os.getenv("JUDGE_MIN_SCORE", "7.0")))
     llm_review: bool = field(default_factory=lambda: _bool("LLM_REVIEW", True))
     max_input_chars: int = field(default_factory=lambda: int(os.getenv("MAX_INPUT_CHARS", "1500")))

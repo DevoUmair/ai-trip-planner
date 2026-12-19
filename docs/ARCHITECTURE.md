@@ -19,7 +19,9 @@ flowchart TD
     R -->|fields missing| Q{{ask_missing<br/>ask ONLY the missing fields}}:::hitl
     Q -->|answers, max 3 rounds| R
     Q -->|too many rounds| X3([End: aborted]):::stop
-    R -->|nothing missing| M[manager]
+    R -->|nothing missing| SC[scout_destinations<br/>only if no or too-broad destination]
+    SC --> CD{{choose_destination<br/>pick 1 of 3}}:::hitl
+    CD --> M[manager]
     M --> W1[flight worker]
     M --> W2[hotel worker]
     M --> W3[places worker]
@@ -101,7 +103,7 @@ tools/                      flight_search_tool  web_search_tool  current_weather
 utils/                      llm_client.py  weather_info.py
 prompt_library/             travel_prompts.py (versioned)
 config/                     settings.py
-tests/travel/               98 tests, no network or API keys needed
+tests/travel/               127 tests, no network or API keys needed
 ```
 Dependency direction: `api -> agent -> (memory, tools, security, schemas, prompt_library, utils, config)`. Nothing lower imports upward.
 
@@ -113,6 +115,16 @@ resolve -> manager -> flight | hotel | places workers (parallel) -> synthesize (
 -> judge --low score--> synthesize (1 rewrite) -> media (licensed photos) -> output_guard -> approval (HITL)
 -> approve: memory_writer | edit: manager | reject: end
 ```
+
+## Destination Scout
+Runs after preferences are known, only when the destination is missing ("any country", or just a theme like safari), is a
+very large country (offers regions) or has no airport. `scout_destinations` does the search and LLM call; `choose_destination`
+only pauses for the human, so resuming never re-runs the model and the pick matches what was shown. Ideas without a real
+airport are dropped; if the model gives nothing twice, a standard list is shown and labelled as such.
+
+## Live agent activity
+The UI sends a `run_id` with each request and polls `GET /progress/{run_id}`, filled from LangGraph's `tasks` stream.
+Entries are keyed by user id and held in memory (single instance).
 
 ## Budget-first planning (evaluator-optimizer for money)
 Only active when the user states a budget in their message ("under $2,000"); it is never asked for. The `budget_gate`

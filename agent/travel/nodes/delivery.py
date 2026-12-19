@@ -46,7 +46,11 @@ def make_delivery_nodes(deps: Deps) -> dict:
         b = (state.get("draft") or {}).get("budget") or {}
         over = bool(b.get("cap_usd") and b["total_usd"] > b["cap_usd"] * 1.10
                     and (state.get("budget_fit") or {}).get("status") != "over_accepted")
+        judge = state.get("judge") or {}
+        low = bool(judge and not judge.get("unverified") and judge.get("overall", 10) < s.judge_floor_score)
+        problems = [i["problem"] for i in (state.get("review") or {}).get("issues", [])][:4] if low else []
         reply = interrupt({
+            "low_quality": low, "problems": problems,
             "type": "approval", "plan": state["final"], "data": state.get("plan_data"), "budget": b, "budget_warning": over,
             "quality": {k: v for k, v in (state.get("judge") or {}).items() if k in ("overall", "passed")},
             "conflicts": (state.get("resolved") or {}).get("conflicts", []),

@@ -9,6 +9,25 @@ quotes stay with the Believe It Tours team; plans can be sent to them on WhatsAp
 
 > Full architecture, flow charts, security model and known limits: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**
 
+## The agents
+| Agent | Job |
+|---|---|
+| Concierge | Reads the request (destination, days, interests, budget) behind an injection guard |
+| Memory | Applies the saved or learned profile, so only missing preferences are asked |
+| **Destination Scout** | When you say "any country" (or only "safari", or a very large country) proposes 3 places; you pick |
+| Flight, Hotel, Places | Run in parallel: flights, stays located in the destination, attractions and weather |
+| Budget optimizer | Deterministic cost levers to fit your budget, or options to choose from |
+| Itinerary writer | Day-by-day plan built around your interests (in-person activities only) |
+| Reviewer and Judge | Rule checks plus a separate model scoring the result; a very low score is shown as "not ready" |
+| Photo agent | Openly licensed photos with author and licence |
+
+## Screenshots
+| | |
+|---|---|
+| ![Home](docs/screenshots/1-home.png) Home | ![Questions](docs/screenshots/2-only-missing-questions.png) Only the missing preferences are asked |
+| ![Destination Scout](docs/screenshots/3-destination-scout.png) Destination Scout: "safari, any country" | ![Agents working](docs/screenshots/4-agents-working.png) Live agent activity (offline demo mode) |
+| ![Budget options](docs/screenshots/5-budget-options.png) Budget can't fit: you choose | ![Plan](docs/screenshots/6-plan.png) The finished plan |
+
 ## What it does
 - **Detailed day-by-day plan:** morning / afternoon / evening, meals and transport per day, hotels, flights, budget, weather.
 - **Real, openly licensed photos:** from Wikimedia Commons (no API key). Never AI-generated, never scraped from Google.
@@ -28,7 +47,7 @@ python -m venv .venv ; .\.venv\Scripts\Activate.ps1      # or: uv venv
 pip install -r requirements.txt
 copy .env.example .env                                    # then fill in the keys
 uvicorn main:app --reload                                 # UI: http://127.0.0.1:8000   API docs: /docs
-pytest                                                    # 98 tests, no network or API keys needed
+pytest                                                    # 127 tests, no network or API keys needed
 ```
 
 ### Keys you need
@@ -67,6 +86,8 @@ docs/                architecture doc and diagram
 ```
 
 ## Status and limits
+- Groq's free tier has per-minute and per-day token limits (roughly a handful of full plans a day); use a paid tier in production.
+- A plan currently uses one arrival city for hotels, even when the days move between parks or towns. Multi-country routing is not built.
 - Staging app. Booking is not implemented, and prices are indicative until the Believe It Tours team confirms them.
 - Amadeus Self-Service was shut down on 17 Jul 2026, so flight fares are clearly labelled estimates until a fares provider is plugged in
   (`tools/flight_search_tool.py`).

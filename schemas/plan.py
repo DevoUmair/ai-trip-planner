@@ -26,6 +26,7 @@ class HotelOption(BaseModel):
     area: str | None = None
     url: str | None = None
     source: Literal["web", "estimate"] = "web"
+    in_destination: bool = Field(True, description="False if this hotel is not located in the requested destination")
 
 
 class DayPlan(BaseModel):
@@ -54,6 +55,18 @@ class PlacesInfo(BaseModel):
     places: list[str] = Field(default_factory=list, description="Notable attractions, max 8")
     weather_note: str = Field("", description="Weather/season note for the requested season")
     urls: list[str] = Field(default_factory=list)
+
+
+class DestinationIdea(BaseModel):
+    name: str = Field(description="Country, or region for a very large country")
+    country: str = ""
+    gateway_city: str = Field(description="Main arrival city with an international airport")
+    why: str = Field("", description="One sentence: why it fits this traveller")
+    best_months: str = ""
+
+
+class DestinationIdeas(BaseModel):
+    ideas: list[DestinationIdea] = Field(default_factory=list)
 
 
 class Budget(BaseModel):
