@@ -60,3 +60,4 @@ class Deps:
     web_search: Callable
     current_weather: Callable | None = None      # optional live-conditions lookup
     image_search: Callable | None = None         # optional licensed-photo lookup (None = plans without photos)
+    hotel_search: Callable | None = None         # optional live hotel prices (None = web search + extraction)

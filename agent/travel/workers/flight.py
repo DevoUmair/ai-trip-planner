@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 from schemas import TripRequest
 from tools.flight_search_tool import pick_departure_date, resolve_iata
@@ -18,8 +19,9 @@ def flight_worker(state: dict, deps) -> dict:
         return {"draft": {"flights": []},
                 "warnings": [f"Could not resolve airports (origin={origin}, destination={dest})."]}
     when = pick_departure_date(vals.get("season"), req.start_date)
+    back = when + timedelta(days=req.days) if req.days else None
     try:
-        flights, warns = deps.flight_search(origin, dest, when, vals.get("cabin", "economy"), req.travelers)
+        flights, warns = deps.flight_search(origin, dest, when, vals.get("cabin", "economy"), req.travelers, back)
     except Exception as e:  # tools should not raise, but never trust that
         log.exception("flight search crashed")
         flights, warns = [], [f"Flight search unavailable ({type(e).__name__})."]

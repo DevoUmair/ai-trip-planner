@@ -1,13 +1,15 @@
-"""Hotel worker: web search -> LLM extraction over sanitised, fenced snippets."""
+"""Hotel worker: live prices (SerpApi) when available, else web search -> LLM extraction over fenced snippets."""
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 from agent.travel.workers.common import feedback_for
 from agent.travel.workers.estimates import EST_HOTEL
 from prompt_library import travel_prompts as P
 from schemas import HotelList, HotelOption, TripRequest
 from security.injection import wrap_untrusted
+from tools.flight_search_tool import pick_departure_date
 
 log = logging.getLogger("travel.workers.hotel")
 
@@ -25,6 +27,11 @@ def hotel_worker(state: dict, deps) -> dict:
     vals = state["resolved"]["values"]
     stars, level = vals.get("hotel_stars", 3), vals.get("budget_level", "mid")
     place = f"{req.gateway}, {req.destination}" if req.gateway else req.destination
+    if deps.hotel_search:
+        check_in = pick_departure_date(vals.get("season"), req.start_date)
+        live = deps.hotel_search(place, check_in, check_in + timedelta(days=req.days or 1), stars, min(req.travelers, 2))
+        if live:                                                # structured data: no LLM extraction needed
+            return {"draft": {"hotels": [h.model_dump() for h in live], "hotel_search_stars": stars}, "warnings": []}
     themes = " ".join(req.interests)
     results = deps.web_search(f"best {stars} star {themes} hotels in {place} {level} prices per night".replace("  ", " "))
     warns: list[str] = []

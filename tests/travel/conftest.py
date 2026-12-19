@@ -78,7 +78,8 @@ SEARCH_RESULTS = [
 @pytest.fixture
 def settings():
     return Settings(db_path=":memory:", jwt_secret="test-secret-0123456789-0123456789-abcdef", llm_review=True, groq_api_key=None,
-                    amadeus_client_id=None, tavily_api_key=None)
+                    amadeus_client_id=None, tavily_api_key=None,
+                    serp_api_key=None)
 
 
 @pytest.fixture
@@ -104,7 +105,7 @@ def web():
 
 @pytest.fixture
 def service(settings, store, llm, web):
-    def flights(o, d, when, cabin="economy", adults=1):
+    def flights(o, d, when, cabin="economy", adults=1, return_date=None):
         return [FlightOption(airline="PIA", flight_number="PK300", origin=o, destination=d, cabin=cabin,
                              price_usd=620.0, source="amadeus", depart=when.isoformat())], []
     deps = Deps(settings=settings, llm=llm, judge_llm=llm, store=store, flight_search=flights, web_search=web)

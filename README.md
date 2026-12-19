@@ -47,7 +47,7 @@ python -m venv .venv ; .\.venv\Scripts\Activate.ps1      # or: uv venv
 pip install -r requirements.txt
 copy .env.example .env                                    # then fill in the keys
 uvicorn main:app --reload                                 # UI: http://127.0.0.1:8000   API docs: /docs
-pytest                                                    # 127 tests, no network or API keys needed
+pytest                                                    # 134 tests, no network or API keys needed
 ```
 
 ### Keys you need
@@ -56,6 +56,7 @@ pytest                                                    # 127 tests, no networ
 | `GROQ_API_KEY` | required | https://console.groq.com/keys (free tier) |
 | `TAVILY_API_KEY` | required | https://app.tavily.com (free tier) |
 | `JWT_SECRET` | required for stable logins | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `SERP_API_KEY` | optional (needed for live prices) | https://serpapi.com (Google Flights and Hotels; metered monthly quota) |
 | `OPENWEATHERMAP_API_KEY` | optional | https://home.openweathermap.org/api_keys |
 | `AVIATIONSTACK_API_KEY` | optional | https://aviationstack.com (schedules only, no fares) |
 | `PEXELS_API_KEY` | optional | Pexels has paused new keys; photos work without it |
@@ -89,6 +90,7 @@ docs/                architecture doc and diagram
 - Groq's free tier has per-minute and per-day token limits (roughly a handful of full plans a day); use a paid tier in production.
 - A plan currently uses one arrival city for hotels, even when the days move between parks or towns. Multi-country routing is not built.
 - Staging app. Booking is not implemented, and prices are indicative until the Believe It Tours team confirms them.
-- Amadeus Self-Service was shut down on 17 Jul 2026, so flight fares are clearly labelled estimates until a fares provider is plugged in
-  (`tools/flight_search_tool.py`).
+- Live flight fares and hotel prices come from SerpApi (`SERP_API_KEY`), at the time of the search. Without the key, or when the quota
+  is used up, flight prices are labelled estimates and hotels come from web search. A new plan uses about 2 searches. SerpApi collects
+  Google results by scraping, so check its terms before commercial launch.
 - State and memory use SQLite under `data/`. For multi-instance or hosted deployments, move them to a shared database.

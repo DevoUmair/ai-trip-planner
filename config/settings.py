@@ -38,6 +38,7 @@ class Settings:
 
     # Data sources
     tavily_api_key: str | None = field(default_factory=lambda: os.getenv("TAVILY_API_KEY"))
+    serp_api_key: str | None = field(default_factory=lambda: os.getenv("SERP_API_KEY"))   # live fares + hotel prices
     amadeus_client_id: str | None = field(default_factory=lambda: os.getenv("AMADEUS_CLIENT_ID"))
     amadeus_client_secret: str | None = field(default_factory=lambda: os.getenv("AMADEUS_CLIENT_SECRET"))
     amadeus_base_url: str = field(default_factory=lambda: os.getenv("AMADEUS_BASE_URL", "https://test.api.amadeus.com"))

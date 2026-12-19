@@ -274,7 +274,7 @@
     const q = extra.quality, b = d.budget || {};
     const fit = d.budget_fit, cap = b.cap_usd, diff = cap ? cap - (b.total_usd || 0) : 0;
     const fitBadge = fit && fit.status === 'over_accepted' ? `<span class="badge warn">${money(fit.over_by)} over budget (your choice)</span>`
-      : fit && cap && b.total_usd ? `<span class="badge ok">Within your ${money(cap)} budget ✓</span>` : '';
+      : fit && cap && b.total_usd && diff >= 0 ? `<span class="badge ok">Within your ${money(cap)} budget ✓</span>` : '';
     const meter = cap && b.total_usd ? `<div class="meter ${diff < 0 ? 'over' : ''}"><div class="meter-track" role="img" aria-label="Estimated total compared with your budget"><div class="meter-fill" data-w="${Math.min(100, b.total_usd / cap * 100).toFixed(1)}"></div></div>
       <div class="meter-label"><span>Your budget ${money(cap)}</span><b>${diff >= 0 ? money(diff) + ' to spare' : money(-diff) + ' over'}</b></div></div>` : '';
     const changes = fit && fit.status !== 'within' && (fit.changes || []).length ? `<div class="fit-box"><b>${fit.status === 'over_accepted' ? 'What you chose' : 'How I fitted your budget'}</b><ul>${fit.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : '';
@@ -282,9 +282,9 @@
       extra.budget_warning ? '<span class="badge bad">Over budget</span>' : '', fitBadge].join('');
     const meta = [d.route, d.depart_date ? 'Departing ' + d.depart_date : '', d.travelers > 1 ? d.travelers + ' travellers' : '1 traveller'].filter(Boolean).map(esc).join(' · ');
     const flights = (d.flights || []).map(f => `<div class="mini"><div><b>${esc(f.airline)} ${esc(f.flight_number || '')}</b><small>${esc(f.origin)} → ${esc(f.destination)} · ${esc(String(f.cabin).replace('_', ' '))}${f.depart ? ' · ' + esc(String(f.depart).slice(0, 16).replace('T', ' ')) : ''}</small></div>
-      <div class="price">${f.price_usd != null ? money(f.price_usd) : 'price n/a'}${f.source === 'estimate' ? '<small>estimate</small>' : ''}</div></div>`).join('');
+      <div class="price">${f.price_usd != null ? money(f.price_usd) : 'price n/a'}${f.source === 'estimate' ? '<small>estimate</small>' : f.source === 'serpapi' ? `<small>live · ${f.round_trip ? 'round trip' : 'one way'}</small>` : ''}</div></div>`).join('');
     const hotels = (d.hotels || []).map(h => `<div class="mini hotel ${h.selected ? 'sel' : ''}"><div><b>${esc(h.name)}</b><small class="stars" aria-label="${h.stars || 0} stars">${stars(h.stars)}</small>${h.url ? `<small><a href="${esc(safeUrl(h.url))}" target="_blank" rel="noopener noreferrer">View source</a></small>` : ''}</div>
-      <div class="price">${h.price_per_night_usd ? money(h.price_per_night_usd) + '<small>/night' + (h.source === 'estimate' ? ' · estimate' : '') + '</small>' : '<small>price n/a</small>'}${h.selected ? '<span class="sel-tag">✓ Selected</span>' : ''}</div></div>`).join('');
+      <div class="price">${h.price_per_night_usd ? money(h.price_per_night_usd) + '<small>/night' + (h.source === 'estimate' ? ' · estimate' : h.source === 'serpapi' ? ' · live' : '') + '</small>' : '<small>price n/a</small>'}${h.selected ? '<span class="sel-tag">✓ Selected</span>' : ''}</div></div>`).join('');
     const pl = d.places || {};
     const dest = (pl.places?.length || pl.weather_note || d.current_weather) ? `<section class="plan-sec"><h3><span aria-hidden="true">📍</span>Destination</h3>
       ${pl.places?.length ? `<div class="chips">${pl.places.map(p => `<span class="chip static">${esc(p)}</span>`).join('')}</div>` : ''}

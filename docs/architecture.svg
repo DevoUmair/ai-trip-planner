@@ -114,7 +114,7 @@
   <rect class="ext" x="520" y="508" width="440" height="122" rx="10"/>
   <text class="h1" x="536" y="532">External services (only place names / search text leave)</text>
   <text class="tx" x="536" y="558">Groq LLM: planner model + separate judge model</text>
-  <text class="tx" x="536" y="578">Tavily web search · OpenWeather · AviationStack schedules</text>
+  <text class="tx" x="536" y="578">SerpApi prices · Tavily web search · OpenWeather · AviationStack</text>
   <text class="tx" x="536" y="598">Wikimedia Commons photos (CC0 / CC BY / CC BY-SA)</text>
   <text class="sm" x="536" y="618">All results fenced as untrusted data and scanned for injection</text>
 </svg>

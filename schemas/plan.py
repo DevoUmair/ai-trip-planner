@@ -16,7 +16,8 @@ class FlightOption(BaseModel):
     stops: int | None = None
     cabin: str = "economy"
     price_usd: float | None = None
-    source: Literal["amadeus", "aviationstack", "estimate"] = "estimate"
+    round_trip: bool = False
+    source: Literal["serpapi", "amadeus", "aviationstack", "estimate"] = "estimate"
 
 
 class HotelOption(BaseModel):
@@ -25,7 +26,7 @@ class HotelOption(BaseModel):
     price_per_night_usd: float | None = Field(None, ge=0)
     area: str | None = None
     url: str | None = None
-    source: Literal["web", "estimate"] = "web"
+    source: Literal["serpapi", "web", "estimate"] = "web"
     in_destination: bool = Field(True, description="False if this hotel is not located in the requested destination")
 
 

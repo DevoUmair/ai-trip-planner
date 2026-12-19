@@ -16,8 +16,10 @@ def compute_budget(state: dict, values: dict | None = None, days: int | None = N
     days = days or req.days or 1
     est: list[str] = []
     flights = [FlightOption.model_validate(f) for f in draft.get("flights", [])]
-    # Amadeus grandTotal already covers all adults on the offer; other sources carry no fare.
-    priced = [f.price_usd for f in flights if f.price_usd is not None and f.source == "amadeus"]
+    # SerpApi and Amadeus totals already cover all adults; other sources carry no fare.
+    # A fare for another cabin says nothing about what this one costs (the optimizer asks about cheaper cabins).
+    priced = [f.price_usd for f in flights if f.price_usd is not None and f.source in ("serpapi", "amadeus")
+              and f.cabin == vals.get("cabin", "economy")]
     if priced:
         flight_total = min(priced)
     else:
@@ -27,7 +29,11 @@ def compute_budget(state: dict, values: dict | None = None, days: int | None = N
     stars = vals.get("hotel_stars", 3)
     match = [h for h in hotels if h.price_per_night_usd and (h.stars is None or h.stars >= stars)]
     chosen = None
-    if match and any(h.source == "web" for h in match):
+    live = bool(match) and any(h.source != "estimate" for h in match)
+    # Live results were searched for one star class; a lower class is only priced by them if they are cheaper.
+    if live and stars < draft.get("hotel_search_stars", stars):
+        live = min(h.price_per_night_usd for h in match) <= EST_HOTEL.get(stars, 75.0)
+    if live:
         # Stay where the flight lands: prefer hotels in the arrival airport's city, then cheapest.
         city = (_AIRPORTS.get(draft.get("dest_iata") or "", {}).get("city") or "").lower()
         local = [h for h in match if city and city in f"{h.name} {h.area or ''}".lower()]

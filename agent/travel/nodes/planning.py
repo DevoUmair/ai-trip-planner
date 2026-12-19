@@ -59,9 +59,19 @@ def make_planning_nodes(deps: Deps) -> dict:
         res["sources"] = {**res["sources"], **{f: "budget" for f in changed}}
         res["budget_original"] = changed                           # memory_writer restores these: the user's taste is unchanged
         req.days = days
-        return {"request": req.model_dump(), "resolved": res,
-                "budget_fit": {"status": status, "cap": cap, "total": total, "changes": changes,
-                               "over_by": round(max(0.0, total - cap), 2)}}
+        update = {"request": req.model_dump(), "resolved": res}
+        # Prices on screen must match the class being budgeted: search again for a cheaper cabin or hotel class.
+        draft, warnings = dict(state.get("draft") or {}), []
+        redo = [w for field, w in (("cabin", flight_worker), ("hotel_stars", hotel_worker)) if field in changed]
+        for worker in redo:
+            out = worker({**state, **update}, deps)
+            draft.update(out["draft"])
+            warnings += out["warnings"]
+        if redo:
+            total = compute_budget({**state, **update, "draft": draft})["total_usd"]
+            update |= {"draft": draft, "warnings": warnings}
+        return {**update, "budget_fit": {"status": status, "cap": cap, "total": total, "changes": changes,
+                                         "over_by": round(max(0.0, total - cap), 2)}}
 
     def synthesize(state: State):
         warnings: list[str] = []

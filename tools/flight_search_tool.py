@@ -1,9 +1,10 @@
-"""Flight search: Amadeus (priced offers) -> AviationStack (live schedules, no price) -> estimate.
+"""Flight search: SerpApi (live fares) -> Amadeus -> AviationStack (live schedules, no price) -> estimate.
 
 Always returns normalised FlightOption objects; never raises into the graph.
 """
 from __future__ import annotations
 
+import logging
 import re
 import time
 from datetime import date, timedelta
@@ -14,9 +15,11 @@ import httpx
 from config.settings import Settings
 from schemas import FlightOption
 from tools.resilience import TTLCache, retry
+from tools.serpapi_tool import SerpApiError, search_flights
 
 _AIRPORTS = airportsdata.load("IATA")
 _cache = TTLCache(ttl=600)
+log = logging.getLogger("travel.tools.flights")
 
 # Country / region -> best international gateway(s)
 COUNTRY_HUBS = {
@@ -124,14 +127,21 @@ def make_flight_search(settings: Settings):
                 arrive=(f.get("arrival") or {}).get("scheduled"), cabin=cabin, price_usd=None, source="aviationstack"))
         return out
 
-    def search(origin: str, destination: str, when: date, cabin: str = "economy", adults: int = 1) -> tuple[list[FlightOption], list[str]]:
+    def search(origin: str, destination: str, when: date, cabin: str = "economy", adults: int = 1,
+               return_date: date | None = None) -> tuple[list[FlightOption], list[str]]:
         """-> (options, warnings)"""
-        key = (origin, destination, when.isoformat(), cabin, adults)
+        key = (origin, destination, when.isoformat(), cabin, adults, return_date)
         if (hit := _cache.get(key)) is not None:
             return hit
         warnings: list[str] = []
         opts: list[FlightOption] = []
-        if settings.amadeus_client_id and settings.amadeus_client_secret:
+        if settings.serp_api_key:
+            try:
+                opts = search_flights(settings, origin, destination, when, return_date, cabin, adults)
+            except SerpApiError as e:
+                log.warning("%s", e)
+                warnings.append("Live fare search failed; showing fallback data.")
+        if not opts and settings.amadeus_client_id and settings.amadeus_client_secret:
             try:
                 opts = _amadeus(origin, destination, when, cabin, adults)
             except Exception:

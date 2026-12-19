@@ -99,11 +99,11 @@ api/                        app.py (factory + security headers) dependencies mod
 schemas/                    preferences  trip  plan  review          (pydantic contracts)
 memory/                     store.py (users, prefs, trips)  preferences.py (resolve / ask-only-missing)
 security/                   injection  guardrails  auth
-tools/                      flight_search_tool  web_search_tool  current_weather_tool  image_search_tool  resilience
+tools/                      flight_search_tool  web_search_tool  current_weather_tool  image_search_tool  serpapi_tool  resilience
 utils/                      llm_client.py  weather_info.py
 prompt_library/             travel_prompts.py (versioned)
 config/                     settings.py
-tests/travel/               127 tests, no network or API keys needed
+tests/travel/               134 tests, no network or API keys needed
 ```
 Dependency direction: `api -> agent -> (memory, tools, security, schemas, prompt_library, utils, config)`. Nothing lower imports upward.
 
@@ -138,7 +138,8 @@ itinerary is written, so no LLM time is spent on a plan that won't fit.
   essentials only, or the full plan with the budget it really needs. Cutting days or exceeding the budget is never silent.
   A chosen over-budget plan is not fought by the reviewer. Choosing is a guest-friendly step too.
 - Memory records the traveller's real taste (`resolved.budget_original`), not the budget tweaks, so learning is not polluted.
-- Fares are estimates (see Known limits), so every figure is labelled as an estimate.
+- A live price only counts for the cabin or hotel class it was searched for. When the optimizer lowers either, the search runs
+  again. Daily spend, and any price without a live source, is labelled as an estimate.
 
 ## Personalisation: ask only what's missing
 Priority: this message > explicit profile > inferred profile > ask. Core fields: home airport, hotel stars, budget
@@ -193,8 +194,9 @@ pytest
 ```
 
 ## Known limits
-- **Fares:** Amadeus Self-Service (the original priced-fare source) was shut down on 17 Jul 2026, so without another
-  provider flight prices are labelled estimates. AviationStack gives live schedules but no fares. `tools/flight_search_tool.py`
-  is the single place to plug in a replacement fares API.
+- **Live prices:** SerpApi (Google Flights / Hotels, `tools/serpapi_tool.py`) with results cached for 3 hours. Fallbacks:
+  AviationStack schedules without fares, then labelled estimates; hotels fall back to web search + LLM extraction.
+  A new plan uses about 2 searches of a metered monthly quota, plus more if the budget optimizer lowers the cabin or
+  hotel class. SerpApi gets its data by scraping Google, so check its terms before commercial launch.
 - Booking is not implemented. Season -> date mapping assumes the northern hemisphere unless a start date is given.
 - Rate limiter and caches are in-process: use Redis/Postgres for multi-instance deployments.

@@ -33,7 +33,7 @@ def compose_plan(state: State) -> tuple[str, set[str]]:
     L = [f"# {req.days}-day trip to {req.destination}", f"_Personalised using: {prof or 'defaults'}_", "", "## Flights"]
     for f in [FlightOption.model_validate(x) for x in d.get("flights", [])][:4]:
         price = f"${f.price_usd:,.0f}" if f.price_usd is not None else "price n/a"
-        tagx = " (estimate)" if f.source == "estimate" else ""
+        tagx = " (estimate)" if f.source == "estimate" else " round trip" if f.round_trip else ""
         L.append(f"- {f.airline} {f.flight_number or ''} {f.origin}->{f.destination} · {f.cabin} · {price}{tagx} · {f.depart or ''}")
     L += ["", "## Hotels"]
     for h in [HotelOption.model_validate(x) for x in d.get("hotels", [])][:4]:
